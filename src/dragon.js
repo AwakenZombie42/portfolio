@@ -278,20 +278,21 @@ function start() {
 
   /* ---------- Legs and tail blade ---------- */
 
-  function legGroup(size, hind) { // toes point forward (+z); a hind knee bends forward, a front elbow bends back
+  // The dragon is mostly seen from above, so the legs spread out to the side and the claws reach forward (+z).
+  // A hind knee bends forward, a front elbow bends back.
+  function legGroup(size, hind) {
     const g = new Group(); g.matrixAutoUpdate = false;
-    const [k, a, f] = hind ? [.13, -.15, -.07] : [-.17, .03, .1];
-    const knee = v3(.17, -.16, k), ankle = v3(.21, -.31, a), foot = v3(.22, -.4, f);
-    add(g, taper([v3(0, 0, 0), v3(.12, -.07, k * .45), knee], [.13, .12, .06].map((r) => r * size)), hide);
-    add(g, taper([knee, v3(.2, -.24, (k + a) / 2), ankle, foot], [.062, .05, .034, .036].map((r) => r * size)), hide);
-    [[-.09, .12], [-.03, .17], [.04, .16], [.08, .1]].forEach(([x, z]) => {
-      const mid = foot.clone().add(v3(x * .7, -.035, z * .55)), end = foot.clone().add(v3(x, -.045, z));
-      add(g, taper([foot, mid, end], [.026, .02, .016], 6, 7), hide);
-      add(g, taper([end, end.clone().add(v3(x * .25, -.03, z * .35)), end.clone().add(v3(x * .3, -.085, z * .5))], [.016, .011, .001], 6, 6), bone);
+    const [knee, ankle, foot] = hind ? [v3(.31, -.02, .17), v3(.4, -.12, -.1), v3(.44, -.17, .06)] : [v3(.3, -.03, -.13), v3(.4, -.12, .12), v3(.42, -.17, .24)];
+    add(g, taper([v3(0, 0, 0), v3(knee.x * .55, .03, knee.z * .4), knee], [.13, .125, .07].map((r) => r * size)), hide);
+    add(g, taper([knee, v3().lerpVectors(knee, ankle, .5), ankle, foot], [.07, .06, .038, .044].map((r) => r * size)), hide);
+    [[-.1, .13], [-.035, .19], [.04, .19], [.11, .13]].forEach(([x, z]) => {
+      const mid = foot.clone().add(v3(x * .6, .015, z * .55)), end = foot.clone().add(v3(x, -.02, z));
+      add(g, taper([foot, mid, end], [.034, .026, .021], 6, 7), hide);
+      add(g, taper([end, end.clone().add(v3(x * .2, .01, .06)), end.clone().add(v3(x * .3, -.03, .125))], [.021, .015, .001], 6, 6), bone);
     });
     return g;
   }
-  const legs = [[.33, 1, 1], [.33, -1, 1], [.53, 1, 1.12], [.53, -1, 1.12]].map(([s, side, size]) => {
+  const legs = [[.185, 1, 1], [.185, -1, 1], [.575, 1, 1.12], [.575, -1, 1.12]].map(([s, side, size]) => {
     const g = legGroup(size, s > .4); g.userData = { s, side, size }; dragon.add(g); return g;
   });
   const blade = new Group(); blade.matrixAutoUpdate = false; dragon.add(blade);
@@ -436,7 +437,7 @@ function start() {
     wings.forEach((g) => { const j = at(.25); place(g.matrix, j, g.userData.side * .13 * S, .12 * S, 0, g.userData.side * S * .98, S * .98); });
     legs.forEach((g) => {
       const { s, side, size } = g.userData, j = at(s), swing = Math.sin(beat - s * 5) * .02 * S;
-      place(g.matrix, j, side * girth(s) * .55 * S, -girth(s) * .45 * S + swing, 0, side * S * size, S * size);
+      place(g.matrix, j, side * girth(s) * .55 * S, -girth(s) * .25 * S + swing, 0, side * S * size, S * size);
     });
     place(blade.matrix, at(.985), 0, 0, 0, S * 1.05);
     for (let i = 0; i < SPINES; i++) {
