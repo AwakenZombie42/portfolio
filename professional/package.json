@@ -1,7 +1,7 @@
 {
   "private": true,
   "scripts": {
-    "build": "esbuild src/lens.js --bundle --minify --format=esm --target=es2020 --outfile=js/lens.js"
+    "build": "esbuild src/ride.js --bundle --minify --format=esm --target=es2020 --outfile=js/ride.js"
   },
   "devDependencies": {
     "esbuild": "0.25.12",

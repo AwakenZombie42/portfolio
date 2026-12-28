@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Zaid Shaikh | Windows, Android and web software</title>
   <meta name="description" content="Zaid Shaikh builds software for Windows, Android and the web. Final-year computer engineering student in Thane, India, certified in SAP ABAP Cloud and Azure AI.">
-  <meta name="theme-color" content="#e9efee">
+  <meta name="theme-color" content="#eef0ef">
   <link rel="canonical" href="https://awakenzombie42.github.io/portfolio/professional/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Zaid Shaikh, software for Windows, Android and the web">
@@ -15,72 +15,72 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
-  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=1">
+  <link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
+  <img id="still" src="images/bike.jpg" width="1600" height="1000" alt="" fetchpriority="high">
+  <canvas id="road" aria-hidden="true"></canvas>
 
   <header class="bar">
-    <div class="wrap">
-      <a class="home" href="#top">Zaid Shaikh</a>
-      <nav aria-label="Sections">
-        <a href="#work">Work</a>
-        <a href="#services">Services</a>
-        <a href="#certifications">Certifications</a>
-        <a href="#experience">Experience</a>
-      </nav>
-      <a class="button small" href="mailto:zaidparvez05@gmail.com">Email me</a>
-    </div>
+    <a class="home" href="#top">Zaid Shaikh</a>
+    <nav aria-label="Sections">
+      <a href="#work">Work</a>
+      <a href="#services">Services</a>
+      <a href="#certifications">Certifications</a>
+      <a href="#experience">Experience</a>
+    </nav>
+    <a class="button small" href="mailto:zaidparvez05@gmail.com">Email me</a>
   </header>
 
+  <div id="dash" class="dash" role="group" aria-label="Bike controls" hidden>
+    <p class="speed" aria-hidden="true"><b id="speed">0</b> km/h</p>
+    <p class="gear" aria-hidden="true"><b id="gear">N</b> gear</p>
+    <p class="gear"><b id="count">0</b> of <span id="total"></span> skills</p>
+    <span class="revs" aria-hidden="true"><i id="revs"></i></span>
+    <button id="sound" class="button small plain" type="button" aria-pressed="false">Start engine</button>
+    <button id="ride" class="button small" type="button" aria-pressed="false">Ride it</button>
+  </div>
+
   <main id="main">
-    <section id="top" class="hero">
-      <div class="wrap">
-        <div class="pitch">
-          <h1>Software for Windows, Android and the web</h1>
-          <p class="lead">I'm Zaid Shaikh, a final-year computer engineering student in Thane, India. I'm certified in SAP ABAP Cloud and Azure AI, and my webcam app for Windows is free to download.</p>
-          <div class="actions">
-            <a class="button" href="mailto:zaidparvez05@gmail.com">Email me</a>
-            <a class="link" href="#work">See my work</a>
-          </div>
+    <section id="top" data-shot="start">
+      <div class="panel open">
+        <h1>I build software for Windows, Android and the web</h1>
+        <p class="lead">I'm Zaid Shaikh, a final-year computer engineering student in Thane, India, certified in SAP ABAP Cloud and Azure AI.<span class="screen"> Scroll to ride through my work.</span></p>
+        <div class="actions">
+          <a class="button" href="mailto:zaidparvez05@gmail.com">Email me</a>
+          <a class="link" href="#work">See my work</a>
         </div>
-        <div class="stage">
-          <img class="still" src="images/lens.webp" width="1400" height="1100" alt="" fetchpriority="high">
-          <canvas id="lens" aria-hidden="true"></canvas>
-          <div id="controls" class="controls" role="group" aria-label="Camera lens controls" hidden>
-            <label class="dial"><span>Exposure</span><span class="value" aria-hidden="true">f/2.8</span><input type="range" name="exposure" min="0" max="100" value="70"></label>
-            <label class="dial"><span>White balance</span><span class="value" aria-hidden="true">5000 K</span><input type="range" name="warmth" min="0" max="100" value="50"></label>
-            <label class="dial"><span>Focus</span><span class="value" aria-hidden="true">1.5 m</span><input type="range" name="focus" min="0" max="100" value="50"></label>
-            <p>Try the lens. My app LensGlass gives real webcams these controls. <button id="reset" class="link" type="button">Reset</button></p>
-          </div>
-        </div>
+        <fieldset id="paint" class="paint" hidden>
+          <legend>Paint the bike</legend>
+          <label style="--c:#1c1e20"><input type="radio" name="paint" value="black" checked><span>Black</span></label>
+          <label style="--c:#0c5a3f"><input type="radio" name="paint" value="green"><span>Green</span></label>
+          <label style="--c:#b3201c"><input type="radio" name="paint" value="red"><span>Red</span></label>
+          <label style="--c:#1d50a8"><input type="radio" name="paint" value="blue"><span>Blue</span></label>
+        </fieldset>
       </div>
     </section>
 
-    <section id="work" class="dark">
-      <div class="wrap">
-        <div class="case">
-          <div>
-            <h2>LensGlass, webcam settings for Windows</h2>
-            <p>Many webcams ship without software of their own, and they forget their settings when the power goes. I designed and built one window that controls them and puts your settings back.</p>
-            <div class="actions">
-              <a class="button amber" href="https://github.com/AwakenZombie42/LensGlass/releases/latest">Download LensGlass</a>
-              <a class="link" href="https://github.com/AwakenZombie42/LensGlass">Read the code</a>
-            </div>
-          </div>
-          <img src="images/lensglass.webp" width="1200" height="802" loading="lazy" alt="LensGlass window with tabs for two webcams and sliders for exposure, brightness, contrast, white balance, saturation, focus and zoom">
-        </div>
+    <section id="work" data-shot="work" data-sign="LensGlass">
+      <div class="panel">
+        <h2>LensGlass, webcam settings for Windows</h2>
+        <p class="lead">Many webcams ship without software of their own, and they forget their settings when the power goes. I designed and built one window that controls them and puts your settings back.</p>
+        <img src="images/lensglass.webp" width="1200" height="802" loading="lazy" alt="LensGlass window with tabs for two webcams and sliders for exposure, brightness, contrast, white balance, saturation, focus and zoom">
         <ul class="points">
           <li><h3>Settings that survive a restart</h3><p>A scheduled task sends them to the camera when you sign in or the PC wakes, then closes within seconds.</p></li>
           <li><h3>Safe to use during a call</h3><p>It changes the camera itself and never opens the video, so your call carries on.</p></li>
           <li><h3>One 120 KB file</h3><p>There is nothing to install, it needs no administrator rights, and it contains no network code.</p></li>
         </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/AwakenZombie42/LensGlass/releases/latest">Download LensGlass</a>
+          <a class="link" href="https://github.com/AwakenZombie42/LensGlass">Read the code</a>
+        </div>
       </div>
     </section>
 
-    <section id="projects">
-      <div class="wrap">
+    <section id="projects" data-shot="projects" data-sign="Projects">
+      <div class="panel">
         <h2>More projects</h2>
         <ul class="projects">
           <li><h3>Object Detection App</h3><p>An Android app that recognises objects through the camera and says their names aloud.</p><p class="with">ML Kit, Android Studio</p><p class="year">2025</p></li>
@@ -93,12 +93,9 @@
       </div>
     </section>
 
-    <section id="services" class="tint">
-      <div class="wrap split">
-        <div class="side">
-          <h2>What I can do for you</h2>
-          <p>The areas I work in, with the projects and exams behind them.</p>
-        </div>
+    <section id="services" data-shot="services" data-sign="Services">
+      <div class="panel">
+        <h2>What I can do for you</h2>
         <dl class="services">
           <div><dt>Desktop apps for Windows</dt><dd>Small, fast tools in C# that talk to hardware and need no installer. LensGlass is one.</dd></div>
           <div><dt>Android apps and websites</dt><dd>Built with Java and Android Studio, or JavaScript, React, Node.js and Firebase.</dd></div>
@@ -109,14 +106,11 @@
       </div>
     </section>
 
-    <section id="certifications">
-      <div class="wrap split">
-        <div class="side">
-          <h2>Certifications</h2>
-          <p>The linked ones open the issuer's own record, so you can check them.</p>
-        </div>
-        <div>
-          <ul class="certs">
+    <section id="certifications" data-shot="certifications" data-sign="Certifications">
+      <div class="panel">
+        <h2>Certifications</h2>
+        <p>The linked ones open the issuer's own record, so you can check them.</p>
+        <ul class="certs">
             <li><b>SAP</b><a href="https://www.credly.com/badges/5c78ee18-adf6-41db-b856-3dd85df539c6">Certified Back-End Developer, ABAP Cloud</a><span>Valid to September 2027</span></li>
             <li><b>Microsoft</b><a href="https://learn.microsoft.com/en-in/users/zaidshaikh-0032/credentials/certification/azure-ai-cloud-developer-associate">Azure AI Cloud Developer Associate</a><span>Valid to September 2027</span></li>
             <li><b>NVIDIA</b><a href="https://www.credly.com/badges/0dcbfb6c-949b-4539-a88f-82d6f561f3f6">Certified Associate, Generative AI and LLMs</a><span>Valid to February 2028</span></li>
@@ -136,16 +130,12 @@
               <li><b>Harvard</b><a href="https://courses.edx.org/certificates/945bb335a34c41e9aeb7801b16320190">CS50x, Introduction to Computer Science</a><span>March 2024</span></li>
             </ul>
           </details>
-        </div>
       </div>
     </section>
 
-    <section id="experience" class="tint">
-      <div class="wrap split">
-        <div class="side">
-          <h2>Experience and education</h2>
-          <p>Three years of teaching, organising and fixing things for other people, alongside my degree.</p>
-        </div>
+    <section id="experience" data-shot="experience" data-sign="Experience">
+      <div class="panel">
+        <h2>Experience and education</h2>
         <ol class="roles">
           <li><p class="when">July 2024 to July 2026</p><div><h3>Technical Lead, Microsoft Learn Student Ambassadors</h3><p>Led workshops for 30 or more students at a time, coordinated 5+ technical events and mentored 50+ juniors on cloud computing, Power BI and Capture the Flag.</p></div></li>
           <li><p class="when">February 2025</p><div><h3>Volunteer, Microsoft Cloud Community Day, Mumbai</h3><p>Helped register 600+ participants and fixed technical problems in the hands-on cloud labs.</p></div></li>
@@ -155,18 +145,29 @@
       </div>
     </section>
 
-    <section id="contact" class="green">
-      <div class="wrap">
+    <section id="offclock" data-shot="offclock" data-sign="Off the clock">
+      <div class="panel">
+        <h2>Off the clock</h2>
+        <p class="lead">I like machines that go fast, on the road and on my desk.</p>
+        <dl class="services">
+          <div><dt>Bikes</dt><dd>The one you are riding is a cafe racer version of the Triumph Speed 400, modelled in Blender.</dd></div>
+          <div><dt>Racing games</dt><dd>Forza Horizon 4 and 5, RIDE 5 and Assetto Corsa. GTA V when I'd rather break the rules.</dd></div>
+          <div><dt>PCs</dt><dd>I build and tune my own, then use them to make tools like LensGlass.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="contact" data-shot="contact" data-sign="Contact">
+      <div class="panel">
         <h2>Tell me what you need built</h2>
         <p class="lead">Send a few lines about the problem and who will use the result.</p>
         <p class="email"><a href="mailto:zaidparvez05@gmail.com">zaidparvez05@gmail.com</a></p>
         <div class="actions">
-          <button id="copy" class="button amber" type="button" data-email="zaidparvez05@gmail.com">Copy address</button>
+          <button id="copy" class="button" type="button" data-email="zaidparvez05@gmail.com">Copy address</button>
           <button id="pdf" class="link" type="button">Save this page as a PDF</button>
         </div>
         <p id="status" class="status" role="status"></p>
         <footer>
-          <span>Zaid Shaikh, Thane, India</span>
           <a class="link" href="https://www.linkedin.com/in/zaid-shaikh-645834287">LinkedIn</a>
           <a class="link" href="https://github.com/AwakenZombie42">GitHub</a>
         </footer>
@@ -174,6 +175,14 @@
     </section>
   </main>
 
-  <script type="module" src="js/main.js?v=1"></script>
+  <p id="toast" class="toast" role="status"></p>
+  <div id="pads" class="pads" hidden>
+    <button type="button" data-key="left" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" data-key="right" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button type="button" data-key="brake">Brake</button>
+    <button type="button" data-key="gas">Gas</button>
+  </div>
+
+  <script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>
