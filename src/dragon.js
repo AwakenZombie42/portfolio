@@ -76,17 +76,17 @@ function start() {
   });
   // Wing plan (x is outward, -z is toward the tail)
   const P = (x, back) => v3(x, 0, -back);
-  const shoulder = P(0, 0), elbow = P(.62, .24), wrist = P(1.25, -.34), root = P(.05, 1.7);
-  const tips = [P(3.15, .5), P(2.95, 1.35), P(2.4, 1.95), P(1.72, 2.2), P(1.02, 2.08)], LAST = tips.length - 1;
+  const shoulder = P(0, 0), elbow = P(.8, .36), wrist = P(1.25, -.34), root = P(.05, 1.7);
+  const tips = [P(3.15, .62), P(2.72, 1.62), P(1.9, 2.2), P(1.0, 2.12)], LAST = tips.length - 1;
   const finger = (i, t) => { // bows forward, the tip trails
     const a = v3().lerpVectors(wrist, tips[i], t), d = v3().subVectors(tips[i], wrist);
     return a.addScaledVector(v3(-d.z, 0, d.x).normalize(), .15 * Math.sin(Math.PI * t));
   };
   const arch = (u) => 4 * u * (1 - u), WING = 3.3;
-  const arm = (u) => u < .5 ? v3().lerpVectors(wrist, elbow, u * 2) : v3().lerpVectors(elbow, shoulder, u * 2 - 1);
+  const arm = (u) => v3().lerpVectors(wrist, elbow, u).lerp(v3().lerpVectors(elbow, shoulder, u), u); // one sweeping curve, no sharp elbow
   // A point of the skin: panel f, u across the panel, v from the arm to the edge
   function panel(f, u, v) {
-    const e = v * (1 - .13 * arch(u));
+    const e = v * (1 - .2 * arch(u));
     if (f < LAST) { const p = finger(f, e).lerp(finger(f + 1, e), u); p.y = -.13 * arch(u) * v; return p; }
     const p = finger(LAST, e).lerp(v3().lerpVectors(shoulder, root, e), u);
     p.addScaledVector(arm(u).sub(v3().lerpVectors(wrist, shoulder, u)), 1 - v); p.y = -.16 * arch(u) * v; return p;
@@ -96,20 +96,20 @@ function start() {
     const at = (f, u, v) => { const p = panel(f, u, v); return [p.x / WING * w, (.5 - p.z) / WING * h]; };
     const shape = (pts) => { g.beginPath(); pts.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); };
     const tone = (stops, v) => { let i = 0; while (i < stops.length - 2 && v > stops[i + 1][0]) i++; const [a, c] = stops[i], [b, d] = stops[i + 1]; return "#" + new Color(c).lerp(new Color(d), clamp((v - a) / (b - a), 0, 1)).getHexString(); };
-    const web = [[0, "#56666d"], [.16, "#343b4a"], [.45, "#1a1a29"], [.8, "#0d0b14"], [1, "#050408"]];
-    const light = [[0, "#4f5463"], [.18, "#5c4562"], [.45, "#5f3273"], [.72, "#482262"], [.9, "#201130"], [1, "#0b0711"]];
-    const hot = [[0, "#6a6672"], [.2, "#a5707f"], [.45, "#ab5a96"], [.7, "#7c3c96"], [.88, "#33184a"], [1, "#0d0814"]];
+    const web = [[0, "#a3b6b8"], [.12, "#74868d"], [.28, "#3a3e50"], [.5, "#1d1a2b"], [.8, "#0d0b14"], [1, "#050408"]];
+    const light = [[0, "#8a9a9f"], [.18, "#5d5a6e"], [.45, "#4d3160"], [.72, "#38224c"], [.9, "#201130"], [1, "#0b0711"]];
+    const hot = [[0, "#8f9c9f"], [.12, "#8c8590"], [.26, "#a07787"], [.45, "#a0609a"], [.7, "#743f86"], [.88, "#33204a"], [1, "#0d0814"]];
     g.fillStyle = "#1d1729"; g.fillRect(0, 0, w, h);
     for (let f = 0; f <= LAST; f++) for (let j = 24; j--;) {
       const v = j / 24, up = [], down = [];
       for (let i = 0; i <= 12; i++) { up.push(at(f, i / 12, v)); down.unshift(at(f, i / 12, v + .06)); }
       g.fillStyle = tone(web, v); shape([...up, ...down]); g.fill();
     }
-    const cells = (f) => f === LAST ? 8 : 4;
-    for (const [fat, fade, soft] of [[.86, .9, 3], [.5, .7, 9]]) { // light shining through long leaf-shaped cells
+    const cells = (f) => f === LAST ? 8 : 5;
+    for (const [fat, fade, soft] of [[1.0, .9, 5], [.62, .75, 12]]) { // light shining through long leaf-shaped cells
       const sheet = document.createElement("canvas"), c = sheet.getContext("2d"); sheet.width = w; sheet.height = h;
       for (let f = 0; f <= LAST; f++) for (let k = 0, n = cells(f); k < n; k++) for (let v = .05 + rnd() * .12; v < .97;) {
-        const long = .2 + rnd() * .26, mid = v + long / 2, u = (k + .5 + (rnd() - .5) * .3) / n, half = .5 / n * fat * (.75 + rnd() * .35);
+        const long = .15 + rnd() * .2, mid = v + long / 2, u = (k + .5 + (rnd() - .5) * .3) / n, half = .5 / n * fat * (.75 + rnd() * .35);
         c.globalAlpha = fade * (.6 + rnd() * .4); c.fillStyle = tone(fat < 1 ? hot : light, mid + (rnd() - .5) * .12);
         const a = at(f, u, v), b = at(f, u + (rnd() - .5) * .03, Math.min(1, v + long));
         c.beginPath(); c.moveTo(...a); c.quadraticCurveTo(...at(f, u - half * 2, mid), ...b); c.quadraticCurveTo(...at(f, u + half * 2, mid), ...a); c.fill();
@@ -122,15 +122,18 @@ function start() {
       const from = v; let drift = 0;
       while (v < end) {
         const q = (v - from) / (end - from), [x, y] = at(f, u, v); drift = drift * .85 + (rnd() - .5) * .012; u = clamp(u + drift, 0, 1); v += .02;
-        g.globalAlpha = .8 * (1 - q) * (1 - v * .6); g.strokeStyle = "#a3babd"; g.lineWidth = .6 + wide * (1 - q); g.beginPath(); g.moveTo(x, y); g.lineTo(...at(f, u, v)); g.stroke();
+        g.globalAlpha = .8 * (1 - q) * (1 - v * .6); g.strokeStyle = "#b4c9ca"; g.lineWidth = .6 + wide * (1 - q); g.beginPath(); g.moveTo(x, y); g.lineTo(...at(f, u, v)); g.stroke();
         if (forks && rnd() < .1) { tendon(f, clamp(u + (rnd() - .5) * .04, 0, 1), v, Math.min(1, v + .16 + rnd() * .2), wide * (1 - q) * .7, forks - 1); drift += (rnd() - .5) * .03; }
       }
     };
-    for (let f = 0; f <= LAST; f++) for (let k = 0, n = cells(f) * 3; k <= n; k++) tendon(f, clamp((k + (rnd() - .5) * .8) / n, 0, 1), 0, .18 + rnd() * rnd() * .6, 8, 2);
+    for (let f = 0; f <= LAST; f++) for (let k = 0, n = cells(f) * 3; k <= n; k++) tendon(f, clamp((k + (rnd() - .5) * .8) / n, 0, 1), 0, .2 + rnd() * rnd() * .65, f === LAST ? 20 : 12, 3);
     g.globalAlpha = 1; g.globalCompositeOperation = "destination-out"; // tear the edge into strips
     for (let f = 0; f <= LAST; f++) {
       const rip = [at(f, -.02, 1.08)];
-      for (let u = 0, deep = false; u < 1; u += deep ? .004 + rnd() * .014 : .008 + rnd() * rnd() * .09, deep = !deep) rip.push(at(f, u, 1 - (deep ? rnd() * .02 : .025 + rnd() * .09 + (rnd() < .12 ? .1 : 0)) * Math.min(1, arch(u) * 3))); // drips
+      for (let u = 0, k = 0; u < 1; k++) { // a gap, then a thin strip hanging down
+        const strip = k % 3 === 2; rip.push(at(f, u, 1 - (strip ? rnd() * .05 : .09 + rnd() * .025) * Math.min(1, arch(u) * 4)));
+        u += k % 3 ? .004 + rnd() * .006 : .02 + rnd() * .075;
+      }
       rip.push(at(f, 1, 1), at(f, 1.02, 1.08), at(f, .5, 1.3)); shape(rip); g.fill();
       for (let k = 0; k < 2; k++) { const [x, y] = at(f, .25 + rnd() * .5, .8 + rnd() * .08); g.beginPath(); g.ellipse(x, y, 3 + rnd() * 7, 6 + rnd() * 16, rnd() * 3, 0, 7); g.fill(); }
     }
@@ -147,7 +150,7 @@ function start() {
   // Every shape carries its own shading (see taper and loft), so the materials only set the hue
   // Painted light: pale and rimmed on top, sinking to violet black underneath; worn, uneven skin
   function lit(s, worn = true) {
-    if (worn) s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "float scaleH = texture2D(map, vMapUv).r, wear = texture2D(map, vMapUv * vec2(0.19, 0.33) + 0.37).r; diffuseColor.rgb *= (0.42 + 0.75 * scaleH) * (0.4 + 0.95 * wear);");
+    if (worn) s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "float scaleH = texture2D(map, vMapUv).r, wear = texture2D(map, vMapUv * vec2(0.19, 0.33) + 0.37).r; diffuseColor.rgb *= (0.58 + 0.52 * scaleH) * (0.55 + 0.7 * wear);");
     s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
       { float top = smoothstep(-0.55, 0.85, normal.y), edge = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5);
         diffuseColor.rgb *= ${worn ? "mix(vec3(0.16, 0.13, 0.26), vec3(1.9, 2.0, 1.95), top * top * top)" : "mix(0.6, 1.0, top)"};
@@ -161,7 +164,7 @@ function start() {
   const claw = aged(new MeshStandardMaterial({ color: "#363d4d", vertexColors: true, roughness: 0.3, metalness: 0.2, map: grain, bumpMap: grain, bumpScale: 1.5 }));
   const glowing = new MeshBasicMaterial({ color: "#9034ee" });
 
-  const bodySkin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2, map: scales, bumpMap: scales, bumpScale: 2.6 });
+  const bodySkin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2, map: scales, bumpMap: scales, bumpScale: 1.7 });
   bodySkin.onBeforeCompile = (s) => { // fire showing through torn gaps along the neck, and a ghostly tail end
     lit(s); s.uniforms.uTime = time; s.uniforms.uHeat = heat;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float along; varying float vAlong;")
@@ -194,8 +197,9 @@ function start() {
     };
     return m;
   }
-  const wingSkin = bendable(new MeshStandardMaterial({ map: skin, emissiveMap: skin, color: "#a79fb4", emissive: "#b58cff", emissiveIntensity: 0.32, bumpMap: skin, bumpScale: 3, roughness: 0.9, metalness: 0, side: DoubleSide, transparent: true, alphaTest: .12 }));
-  const wingBone = bendable(new MeshStandardMaterial({ color: "#6a7b81", vertexColors: true, roughness: 0.5, metalness: 0.1, map: scales, bumpMap: scales, bumpScale: 2.4 }));
+  const wingSkin = bendable(new MeshStandardMaterial({ map: skin, emissiveMap: skin, color: "#a79fb4", emissive: "#b7a0d8", emissiveIntensity: 0.34, bumpMap: skin, bumpScale: 3, roughness: 0.9, metalness: 0, side: DoubleSide, transparent: true, alphaTest: .12 }));
+  const wingBone = bendable(new MeshStandardMaterial({ color: "#74888c", vertexColors: true, roughness: 0.6, metalness: 0.05, map: scales, bumpMap: scales, bumpScale: 1.8 }));
+  const wingRay = bendable(new MeshStandardMaterial({ color: "#4b475e", vertexColors: true, roughness: 0.7, metalness: 0, map: grain }));
   const wingClaw = bendable(new MeshStandardMaterial({ color: "#3c4252", vertexColors: true, roughness: 0.25, metalness: 0.2, map: grain }));
 
   /* ---------- Shapes ---------- */
@@ -336,12 +340,13 @@ function start() {
     patch((u, v) => v3().lerpVectors(shoulder, wrist, u).addScaledVector(v3(0, 0, -1), .12 * arch(u)).lerp(arm(1 - u), v)); // skin in front of the elbow
     return geometry(pos, uv, idx);
   }
-  const wingParts = [[wingGeometry(), wingSkin], [taper([P(-.12, -.04), P(.3, .13), elbow], [.1, .2, .175, .125, .1], 18, 12, .8), wingBone], [taper([elbow, P(.92, -.1), wrist], [.1, .12, .09, .075, .08], 16, 11, 1.2), wingBone],
-    [taper([wrist, P(1.17, -.54), P(1.27, -.74), P(1.44, -.78)], [.055, .045, .025, .002], 12, 8), wingBone]]; // hook at the wrist, curling away from the body
+  const wingParts = [[wingGeometry(), wingSkin], [taper([P(-.14, -.04), arm(.8), arm(.6), arm(.4), arm(.2), wrist], [.12, .2, .175, .135, .115, .098, .09, .085], 28, 12, 1), wingBone],
+    [taper([wrist, P(1.17, -.54), P(1.27, -.74), P(1.44, -.78)], [.085, .07, .04, .002], 14, 9), wingBone]]; // hook at the wrist, curling away from the body
   tips.forEach((_, i) => {
-    wingParts.push([taper([0, .25, .5, .75, 1].map((t) => finger(i, t)), [.05, .034, .025, .018, .01], 20, 7, .12), wingBone]);
+    wingParts.push([taper([0, .25, .5, .75, 1].map((t) => finger(i, t)), [.06, .034, .024, .02, .022], 20, 7, .2), wingRay]);
     const end = finger(i, 1), dir = end.clone().sub(finger(i, .94)).normalize(), hook = v3(-dir.z, 0, dir.x);
-    wingParts.push([taper([end.clone().addScaledVector(dir, -.03), end.clone().addScaledVector(dir, .1), end.clone().addScaledVector(dir, .2).addScaledVector(hook, -.06)], [.014, .012, .001], 6, 6), wingClaw]);
+    const on = (d, h) => end.clone().addScaledVector(dir, d).addScaledVector(hook, h), k = i ? 1 : .8;
+    wingParts.push([taper([on(-.06, 0), on(.12 * k, .025), on(.3 * k, -.02), on(.42 * k, -.16)], [.024, .036, .024, .001], 12, 8, .7), wingClaw]); // long black talon
   });
   const wings = [1, -1].map((side) => {
     const g = new Group(); g.matrixAutoUpdate = false; g.userData.side = side;
@@ -476,6 +481,8 @@ function start() {
       o.p.addScaledVector(o.x, Math.sin(time.value * 2.6 - s * 11) * .17 * S * s * s + Math.sin(time.value * 2.1 - s * 9) * .025 * S);
       o.p.addScaledVector(o.y, (-Math.sin(beat - s * 2.5) * .06 + (s < .3 ? .4 * Math.sin(Math.PI * s / .3) ** 2 : 0)) * S); // the neck arches
     });
+    const from = Math.round(.86 * RINGS), curl = v3().copy(joints[from].f).negate(), hinge = joints[from].x.clone(); // the ghostly tail end curls like a whip
+    for (let i = from + 1; i <= RINGS; i++) { curl.applyAxisAngle(hinge, .3 + .05 * Math.sin(time.value * 1.3)); joints[i].p.copy(joints[i - 1].p).addScaledVector(curl, step * lerp(1.5, .7, (i - from) / (RINGS - from))); }
     frames();
 
     const vp = bodyGeo.attributes.position.array, vn = bodyGeo.attributes.normal.array; let n = 0;
