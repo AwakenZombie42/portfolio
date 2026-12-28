@@ -88,7 +88,9 @@ summary::-webkit-details-marker { display: none; }
 .status { min-height: 1.5em; }
 section > .credit { font-size: .9375rem; } .credit a { display: inline-block; padding: 11px 0; margin: -11px 0; }
 #contact { min-height: calc(100svh - 72px); padding: clamp(28px, 7vh, 84px) var(--pad) 42vh; }
-.live #contact, .live #contact p, .live #contact .email a { color: #f3f4fb; }
+#offclock { padding: 40vh var(--pad) 46vh; }
+#offclock dl { max-width: min(1120px, 62vw); grid-template-columns: repeat(3, 1fr); }
+.live .space, .live .space p, .live .space dd, .live .space .email a { color: #f3f4fb; }
 .night :focus-visible { outline-color: #fff; }
 .pause { position: fixed; z-index: 5; right: var(--pad); bottom: 22px; min-width: 84px; min-height: 44px; padding: 3px 16px 0; border: 0; border-radius: 8px; background: rgb(23 25 26 / .86); color: #fff; font-weight: 700; cursor: pointer; }
 .pause[hidden] { display: none; }
@@ -104,7 +106,8 @@ section > .credit { font-size: .9375rem; } .credit a { display: inline-block; pa
   .sheet { width: calc(100% - 24px); }
   #work, .points, .projects, .services, .certs { grid-template-columns: 1fr; }
   #work img, #work .points { grid-area: auto; } #work img { margin-top: 24px; } .points { gap: 20px; margin-top: 28px; }
-  .roles li { grid-template-columns: 1fr; }
+  .roles li, #offclock dl { grid-template-columns: 1fr; }
+  #offclock dl { max-width: none; }
   #top { min-height: calc(100svh - 104px); padding-top: 24px; } .proof { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; font-size: 1rem; }
   .pause { right: 12px; bottom: 16px; min-width: 0; padding: 3px 12px 0; font-size: .9375rem; }
 }
@@ -119,7 +122,7 @@ section > .credit { font-size: .9375rem; } .credit a { display: inline-block; pa
   .sheet { width: auto; padding: 0; background: none; } .sheet section + section { border: 0; }
   section, .sheet section, #top, #contact, #work { display: block; min-height: 0; padding: 0 0 4.5mm; }
   #top::before { content: "Zaid Shaikh"; font-size: 13pt; font-weight: 800; }
-  .live #top { margin: 0; } .live #contact, .live #contact .email a { color: #222; }
+  .live #top { margin: 0; } .live .space, .live .space .email a { color: #222; }
   h1 { font-size: 19pt; } h2 { font-size: 12.5pt; break-after: avoid; } h3, dt { font-size: 9.8pt; }
   section > p { font-size: inherit; margin-top: 1mm; max-width: none; } p, dd, #contact a { color: #222 !important; }
   .points { grid-template-columns: repeat(3, 1fr); gap: 6mm; margin-top: 2mm; }

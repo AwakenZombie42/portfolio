@@ -22,13 +22,15 @@ const picture = (src) => new Promise((ok, no) => { const i = new Image(); i.onlo
 async function start() {
   const [body, wheel] = await Promise.all(['images/m4.webp', 'images/wheel.webp'].map(picture));
   const back = $('#world'), front = $('#strip'), g = back.getContext('2d', { alpha: false }), f = front.getContext('2d', { alpha: false });
-  const sheets = $$('.sheet'), gaps = $$('.open-road'), hero = $('#top .actions');
+  const sheets = [...$$('.sheet'), $('#offclock')], gaps = $$('.open-road'), hero = $('#top .actions'), contact = $('#contact');
   let W, H, S, ratio, story = 0, open = 1, road = 0, moving = !calm, last = 0, frame = 0;
 
+  // Off the clock has no sheet, so measure its text without the empty space around it
+  const inner = (e) => e.id ? { top: e.firstElementChild.getBoundingClientRect().top, bottom: e.lastElementChild.getBoundingClientRect().bottom } : e.getBoundingClientRect();
   // How far through the story we are (0 to 3), and how much of the scene is uncovered (0 to 1)
   function read() {
     story = gaps.reduce((sum, e) => sum + ease((H * .6 - e.getBoundingClientRect().top) / (e.offsetHeight * .8)), 0);
-    open = ease(sheets.reduce((o, e) => { const r = e.getBoundingClientRect(); return min(o, max((r.top - H + S) / (H * .5), (H - r.bottom) / (H * .5))); }, 1));
+    open = ease(sheets.reduce((o, e) => { const r = inner(e); return min(o, max((r.top - H + S) / (H * .5), (H - r.bottom) / (H * .5))); }, 1));
     const text = hero.getBoundingClientRect().bottom; if (text > 0) open = min(open, ease((H * .72 - text) / (H * .12))); // no room for a big car on small screens
     document.documentElement.classList.toggle('night', story > 2.5);
   }
@@ -62,9 +64,10 @@ async function start() {
       g.fillStyle = '#fff';
       for (let i = 0; i < 150; i++) { const r = rnd(i + 900), x = ((rnd(i) * W * 1.1 - road * .012 * (1 + r)) % (W + 10) + W + 10) % (W + 10), z = r > .93 ? 2.6 : r > .6 ? 1.7 : 1.1; g.globalAlpha = launch * (.25 + r * .7); g.fillRect(x, rnd(i + 300) * H, z, z); }
       g.globalAlpha = 1;
-      const r = min(W, H) * mix(.07, wide ? .13 : .08, open), px = W * .84, py = mix(-r * 3, H * (wide ? .3 : .075), launch), ring = (a, b) => { g.strokeStyle = '#ffc45e'; g.lineWidth = 1.5; for (const z of [1.5, 1.66, 1.82]) { g.beginPath(); g.ellipse(px, py, r * z, r * z * .24, -.3, a, b); g.stroke(); } };
+      const r = min(W, H) * mix(.07, wide ? .13 : .08, open), px = W * .84, py = mix(-r * 3, H * (wide ? .3 : .075), launch) + (wide ? 0 : min(0, contact.getBoundingClientRect().top)), // on phones it scrolls away before Off the clock
+        ring = (a, b) => { g.strokeStyle = '#ffc45e'; g.lineWidth = 1.5; for (const z of [1.5, 1.66, 1.82]) { g.beginPath(); g.ellipse(px, py, r * z, r * z * .24, -.3, a, b); g.stroke(); } };
       ring(PI, 2 * PI); g.fillStyle = paper; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill(); hatched(px, py, r, '#ffc45e', 1); ring(0, PI);
-      hatched(W * .1, mix(-60, H * .62, launch), r * .28, '#c9d0f5', 0);
+      if (wide) hatched(W * .1, mix(-60, H * .62, launch), r * .28, '#c9d0f5', 0);
     }
 
     // the land
