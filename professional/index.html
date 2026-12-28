@@ -16,173 +16,149 @@
   <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
   <link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=2">
+  <link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <img id="still" src="images/bike.jpg" width="1600" height="1000" alt="" fetchpriority="high">
-  <canvas id="road" aria-hidden="true"></canvas>
+  <canvas id="world" aria-hidden="true"></canvas>
 
   <header class="bar">
     <a class="home" href="#top">Zaid Shaikh</a>
     <nav aria-label="Sections">
       <a href="#work">Work</a>
-      <a href="#services">Services</a>
       <a href="#certifications">Certifications</a>
       <a href="#experience">Experience</a>
+      <a href="#services">Services</a>
     </nav>
     <a class="button small" href="mailto:zaidparvez05@gmail.com">Email me</a>
   </header>
 
-  <div id="dash" class="dash" role="group" aria-label="Bike controls" hidden>
-    <p class="speed" aria-hidden="true"><b id="speed">0</b> km/h</p>
-    <p class="gear" aria-hidden="true"><b id="gear">N</b> gear</p>
-    <p class="gear"><b id="count">0</b> of <span id="total"></span> skills</p>
-    <span class="revs" aria-hidden="true"><i id="revs"></i></span>
-    <button id="sound" class="button small plain" type="button" aria-pressed="false">Start engine</button>
-    <button id="ride" class="button small" type="button" aria-pressed="false">Ride it</button>
-  </div>
-
   <main id="main">
-    <section id="top" data-shot="start">
-      <div class="panel open">
-        <h1>I build software for Windows, Android and the web</h1>
-        <p class="lead">I'm Zaid Shaikh, a final-year computer engineering student in Thane, India, certified in SAP ABAP Cloud and Azure AI.<span class="screen"> Scroll to ride through my work.</span></p>
-        <div class="actions">
-          <a class="button" href="mailto:zaidparvez05@gmail.com">Email me</a>
-          <a class="link" href="#work">See my work</a>
-        </div>
-        <fieldset id="paint" class="paint" hidden>
-          <legend>Paint the bike</legend>
-          <label style="--c:#1c1e20"><input type="radio" name="paint" value="black" checked><span>Black</span></label>
-          <label style="--c:#0c5a3f"><input type="radio" name="paint" value="green"><span>Green</span></label>
-          <label style="--c:#b3201c"><input type="radio" name="paint" value="red"><span>Red</span></label>
-          <label style="--c:#1d50a8"><input type="radio" name="paint" value="blue"><span>Blue</span></label>
-        </fieldset>
+    <section id="top">
+      <h1>I build software for Windows, Android and the web</h1>
+      <p class="lead">I'm Zaid Shaikh, a final-year computer engineering student in Thane, India.</p>
+      <ul class="proof">
+        <li><b>SAP</b> Certified Back-End Developer</li>
+        <li><b>Microsoft</b> Azure AI Cloud Developer</li>
+        <li><b>NVIDIA</b> Generative AI and LLMs</li>
+        <li><b>Technical Lead</b> 50+ juniors mentored</li>
+      </ul>
+      <div class="actions">
+        <a class="button" href="mailto:zaidparvez05@gmail.com">Email me</a>
+        <a class="link" href="#work">See my work</a>
       </div>
     </section>
 
-    <section id="work" data-shot="work" data-sign="LensGlass">
-      <div class="panel">
-        <h2>LensGlass, webcam settings for Windows</h2>
-        <p class="lead">Many webcams ship without software of their own, and they forget their settings when the power goes. I designed and built one window that controls them and puts your settings back.</p>
-        <img src="images/lensglass.webp" width="1200" height="802" loading="lazy" alt="LensGlass window with tabs for two webcams and sliders for exposure, brightness, contrast, white balance, saturation, focus and zoom">
-        <ul class="points">
-          <li><h3>Settings that survive a restart</h3><p>A scheduled task sends them to the camera when you sign in or the PC wakes, then closes within seconds.</p></li>
-          <li><h3>Safe to use during a call</h3><p>It changes the camera itself and never opens the video, so your call carries on.</p></li>
-          <li><h3>One 120 KB file</h3><p>There is nothing to install, it needs no administrator rights, and it contains no network code.</p></li>
+    <div class="sheet">
+    <section id="work">
+      <h2>LensGlass, webcam settings for Windows</h2>
+      <p class="lead">Many webcams ship without software of their own, and they forget their settings when the power goes. I designed and built one window that controls them and puts your settings back.</p>
+      <img src="images/lensglass.webp" width="1200" height="802" loading="lazy" alt="LensGlass window with tabs for two webcams and sliders for exposure, brightness, contrast, white balance, saturation, focus and zoom">
+      <ul class="points">
+        <li><h3>Settings that survive a restart</h3><p>A scheduled task sends them to the camera when you sign in or the PC wakes, then closes within seconds.</p></li>
+        <li><h3>Safe to use during a call</h3><p>It changes the camera itself and never opens the video, so your call carries on.</p></li>
+        <li><h3>One 120 KB file</h3><p>There is nothing to install, it needs no administrator rights, and it contains no network code.</p></li>
+      </ul>
+      <div class="actions">
+        <a class="button" href="https://github.com/AwakenZombie42/LensGlass/releases/latest">Download LensGlass</a>
+        <a class="link" href="https://github.com/AwakenZombie42/LensGlass">Read the code</a>
+      </div>
+  </section>
+
+    <section id="projects">
+      <h2>More projects</h2>
+      <ul class="projects">
+        <li><h3>Object Detection App</h3><p>An Android app that recognises objects through the camera and says their names aloud.</p><p class="with">ML Kit, Android Studio</p><p class="year">2025</p></li>
+        <li><h3>Face Recognition Attendance</h3><p>Recognises people on a webcam, tracks several faces and marks each person present once a day.</p><p class="with">Python, OpenCV</p><p class="year">2025</p></li>
+        <li><h3>Student Management System</h3><p>A portal to add, edit and remove student records, with login and validation.</p><p class="with">Java, MySQL, JDBC</p><p class="year">2024</p></li>
+        <li><h3><a href="https://youtu.be/VxCoshODRkY">Expense Tracker</a></h3><p>Records what you spend, keeps the total and saves it to a file. The link opens a video demo.</p><p class="with">Python, pytest</p><p class="year">2025</p></li>
+        <li><h3>FPS Comparison</h3><p>Pick a processor, graphics card and game to see the frame rate to expect.</p><p class="with">HTML, CSS, JavaScript</p><p class="year">2024</p></li>
+        <li><h3><a href="https://github.com/AwakenZombie42/CODE_VS/tree/main/Flipkartclone">Shopping site</a></h3><p>A practice copy of Flipkart with sign-up, sign-in, a carousel and product pages.</p><p class="with">HTML, CSS, JavaScript</p><p class="year">2023</p></li>
+      </ul>
+  </section>
+    </div>
+    <div class="open-road"></div>
+
+    <div class="sheet">
+    <section id="certifications">
+      <h2>Certifications</h2>
+      <p>The linked ones open the issuer's own record, so you can check them.</p>
+      <ul class="certs">
+          <li><b>SAP</b><a href="https://www.credly.com/badges/5c78ee18-adf6-41db-b856-3dd85df539c6">Certified Back-End Developer, ABAP Cloud</a><span>Valid to September 2027</span></li>
+          <li><b>Microsoft</b><a href="https://learn.microsoft.com/en-in/users/zaidshaikh-0032/credentials/certification/azure-ai-cloud-developer-associate">Azure AI Cloud Developer Associate</a><span>Valid to September 2027</span></li>
+          <li><b>NVIDIA</b><a href="https://www.credly.com/badges/0dcbfb6c-949b-4539-a88f-82d6f561f3f6">Certified Associate, Generative AI and LLMs</a><span>Valid to February 2028</span></li>
+          <li><b>Oracle</b><a href="https://catalog-education.oracle.com/pls/certview/sharebadge?id=0E5DFC51F131126600D189A32489C9EEEF603F76E216A7BDE9D38068BEB06399">Cloud Generative AI Professional</a><span>October 2025</span></li>
+          <li><b>Oracle</b><a href="https://catalog-education.oracle.com/pls/certview/sharebadge?id=1FF87EB5A48B6318FD05F9C0ADD6C52C081A35AE4CAD74625198ACE132575561">Cloud Data Science Professional</a><span>October 2025</span></li>
+          <li><b>Oracle</b><a href="https://catalog-education.oracle.com/pls/certview/sharebadge?id=F2A4677C2D33A4FDD9D464EC5DC83A7B306001ED8F7A81DF556B840A62F82332">Cloud AI Foundations Associate</a><span>August 2025</span></li>
+          <li><b>Google</b><em>Gemini Certified University Student</em><span>Valid to November 2028</span></li>
+          <li><b>Alteryx</b><em>Foundation Micro-Credential</em><span>Valid to February 2027</span></li>
         </ul>
-        <div class="actions">
-          <a class="button" href="https://github.com/AwakenZombie42/LensGlass/releases/latest">Download LensGlass</a>
-          <a class="link" href="https://github.com/AwakenZombie42/LensGlass">Read the code</a>
-        </div>
-      </div>
-    </section>
-
-    <section id="projects" data-shot="projects" data-sign="Projects">
-      <div class="panel">
-        <h2>More projects</h2>
-        <ul class="projects">
-          <li><h3>Object Detection App</h3><p>An Android app that recognises objects through the camera and says their names aloud.</p><p class="with">ML Kit, Android Studio</p><p class="year">2025</p></li>
-          <li><h3>Face Recognition Attendance</h3><p>Recognises people on a webcam, tracks several faces and marks each person present once a day.</p><p class="with">Python, OpenCV</p><p class="year">2025</p></li>
-          <li><h3>Student Management System</h3><p>A portal to add, edit and remove student records, with login and validation.</p><p class="with">Java, MySQL, JDBC</p><p class="year">2024</p></li>
-          <li><h3><a href="https://youtu.be/VxCoshODRkY">Expense Tracker</a></h3><p>Records what you spend, keeps the total and saves it to a file. The link opens a video demo.</p><p class="with">Python, pytest</p><p class="year">2025</p></li>
-          <li><h3>FPS Comparison</h3><p>Pick a processor, graphics card and game to see the frame rate to expect.</p><p class="with">HTML, CSS, JavaScript</p><p class="year">2024</p></li>
-          <li><h3><a href="https://github.com/AwakenZombie42/CODE_VS/tree/main/Flipkartclone">Shopping site</a></h3><p>A practice copy of Flipkart with sign-up, sign-in, a carousel and product pages.</p><p class="with">HTML, CSS, JavaScript</p><p class="year">2023</p></li>
-        </ul>
-      </div>
-    </section>
-
-    <section id="services" data-shot="services" data-sign="Services">
-      <div class="panel">
-        <h2>What I can do for you</h2>
-        <dl class="services">
-          <div><dt>Desktop apps for Windows</dt><dd>Small, fast tools in C# that talk to hardware and need no installer. LensGlass is one.</dd></div>
-          <div><dt>Android apps and websites</dt><dd>Built with Java and Android Studio, or JavaScript, React, Node.js and Firebase.</dd></div>
-          <div><dt>AI and computer vision</dt><dd>Object and face recognition with ML Kit and OpenCV, backed by Microsoft, NVIDIA and Oracle certifications.</dd></div>
-          <div><dt>SAP development</dt><dd>ABAP Cloud, the RESTful Application Programming Model and Clean Core for S/4HANA. I'm an SAP Certified Back-End Developer.</dd></div>
-          <div><dt>Data and reporting</dt><dd>SQL databases, Power BI reports and analysis in Python with pandas and NumPy.</dd></div>
-        </dl>
-      </div>
-    </section>
-
-    <section id="certifications" data-shot="certifications" data-sign="Certifications">
-      <div class="panel">
-        <h2>Certifications</h2>
-        <p>The linked ones open the issuer's own record, so you can check them.</p>
-        <ul class="certs">
-            <li><b>SAP</b><a href="https://www.credly.com/badges/5c78ee18-adf6-41db-b856-3dd85df539c6">Certified Back-End Developer, ABAP Cloud</a><span>Valid to September 2027</span></li>
-            <li><b>Microsoft</b><a href="https://learn.microsoft.com/en-in/users/zaidshaikh-0032/credentials/certification/azure-ai-cloud-developer-associate">Azure AI Cloud Developer Associate</a><span>Valid to September 2027</span></li>
-            <li><b>NVIDIA</b><a href="https://www.credly.com/badges/0dcbfb6c-949b-4539-a88f-82d6f561f3f6">Certified Associate, Generative AI and LLMs</a><span>Valid to February 2028</span></li>
-            <li><b>Oracle</b><a href="https://catalog-education.oracle.com/pls/certview/sharebadge?id=0E5DFC51F131126600D189A32489C9EEEF603F76E216A7BDE9D38068BEB06399">Cloud Generative AI Professional</a><span>October 2025</span></li>
-            <li><b>Oracle</b><a href="https://catalog-education.oracle.com/pls/certview/sharebadge?id=1FF87EB5A48B6318FD05F9C0ADD6C52C081A35AE4CAD74625198ACE132575561">Cloud Data Science Professional</a><span>October 2025</span></li>
-            <li><b>Oracle</b><a href="https://catalog-education.oracle.com/pls/certview/sharebadge?id=F2A4677C2D33A4FDD9D464EC5DC83A7B306001ED8F7A81DF556B840A62F82332">Cloud AI Foundations Associate</a><span>August 2025</span></li>
-            <li><b>Google</b><em>Gemini Certified University Student</em><span>Valid to November 2028</span></li>
-            <li><b>Alteryx</b><em>Foundation Micro-Credential</em><span>Valid to February 2027</span></li>
+        <details>
+          <summary>Selected courses</summary>
+          <ul class="certs">
+            <li><b>Samsung</b><em>Artificial Intelligence, Innovation Campus</em><span>March 2026</span></li>
+            <li><b>SAP</b><em>Learning Basic ABAP Programming</em><span>September 2026</span></li>
+            <li><b>NPTEL</b><em>User-centric Computing for Human-Computer Interaction</em><span>2026</span></li>
+            <li><b>Harvard</b><a href="https://courses.edx.org/certificates/5c59e33e108f41ec8e162f95b57cf520">CS50P, Programming with Python</a><span>March 2025</span></li>
+            <li><b>Harvard</b><a href="https://courses.edx.org/certificates/945bb335a34c41e9aeb7801b16320190">CS50x, Introduction to Computer Science</a><span>March 2024</span></li>
           </ul>
-          <details>
-            <summary>Selected courses</summary>
-            <ul class="certs">
-              <li><b>Samsung</b><em>Artificial Intelligence, Innovation Campus</em><span>March 2026</span></li>
-              <li><b>SAP</b><em>Learning Basic ABAP Programming</em><span>September 2026</span></li>
-              <li><b>NPTEL</b><em>User-centric Computing for Human-Computer Interaction</em><span>2026</span></li>
-              <li><b>Harvard</b><a href="https://courses.edx.org/certificates/5c59e33e108f41ec8e162f95b57cf520">CS50P, Programming with Python</a><span>March 2025</span></li>
-              <li><b>Harvard</b><a href="https://courses.edx.org/certificates/945bb335a34c41e9aeb7801b16320190">CS50x, Introduction to Computer Science</a><span>March 2024</span></li>
-            </ul>
-          </details>
-      </div>
-    </section>
+        </details>
+  </section>
 
-    <section id="experience" data-shot="experience" data-sign="Experience">
-      <div class="panel">
-        <h2>Experience and education</h2>
-        <ol class="roles">
-          <li><p class="when">July 2024 to July 2026</p><div><h3>Technical Lead, Microsoft Learn Student Ambassadors</h3><p>Led workshops for 30 or more students at a time, coordinated 5+ technical events and mentored 50+ juniors on cloud computing, Power BI and Capture the Flag.</p></div></li>
-          <li><p class="when">February 2025</p><div><h3>Volunteer, Microsoft Cloud Community Day, Mumbai</h3><p>Helped register 600+ participants and fixed technical problems in the hands-on cloud labs.</p></div></li>
-          <li><p class="when">August 2023 to June 2024</p><div><h3>Facilitator, Google Developer Student Clubs</h3><p>Ran 6 beginner sessions on programming and supported 20+ students learning Android and web development.</p></div></li>
-          <li><p class="when">2023 to 2027</p><div><h3>B.Tech in Computer Engineering, minor in Data Science</h3><p>Dr. D. Y. Patil's Ramrao Adik Institute of Technology, Navi Mumbai. CGPA 8.86 out of 10 after six semesters.</p></div></li>
-        </ol>
-      </div>
-    </section>
+    <section id="experience">
+      <h2>Experience and education</h2>
+      <ol class="roles">
+        <li><p class="when">July 2024 to July 2026</p><div><h3>Technical Lead, Microsoft Learn Student Ambassadors</h3><p>Led workshops for 30 or more students at a time, coordinated 5+ technical events and mentored 50+ juniors on cloud computing, Power BI and Capture the Flag.</p></div></li>
+        <li><p class="when">February 2025</p><div><h3>Volunteer, Microsoft Cloud Community Day, Mumbai</h3><p>Helped register 600+ participants and fixed technical problems in the hands-on cloud labs.</p></div></li>
+        <li><p class="when">August 2023 to June 2024</p><div><h3>Facilitator, Google Developer Student Clubs</h3><p>Ran 6 beginner sessions on programming and supported 20+ students learning Android and web development.</p></div></li>
+        <li><p class="when">2023 to 2027</p><div><h3>B.Tech in Computer Engineering, minor in Data Science</h3><p>Dr. D. Y. Patil's Ramrao Adik Institute of Technology, Navi Mumbai. CGPA 8.86 out of 10 after six semesters.</p></div></li>
+      </ol>
+  </section>
+    </div>
+    <div class="open-road"></div>
 
-    <section id="offclock" data-shot="offclock" data-sign="Off the clock">
-      <div class="panel">
-        <h2>Off the clock</h2>
-        <p class="lead">I like machines that go fast, on the road and on my desk.</p>
-        <dl class="services">
-          <div><dt>Bikes</dt><dd>The one you are riding is a cafe racer version of the Triumph Speed 400, modelled in Blender.</dd></div>
-          <div><dt>Racing games</dt><dd>Forza Horizon 4 and 5, RIDE 5 and Assetto Corsa. GTA V when I'd rather break the rules.</dd></div>
-          <div><dt>PCs</dt><dd>I build and tune my own, then use them to make tools like LensGlass.</dd></div>
-        </dl>
-      </div>
-    </section>
+    <div class="sheet">
+    <section id="services">
+      <h2>What I can do for you</h2>
+      <dl class="services">
+        <div><dt>Desktop apps for Windows</dt><dd>Small, fast tools in C# that talk to hardware and need no installer. LensGlass is one.</dd></div>
+        <div><dt>Android apps and websites</dt><dd>Built with Java and Android Studio, or JavaScript, React, Node.js and Firebase.</dd></div>
+        <div><dt>AI and computer vision</dt><dd>Object and face recognition with ML Kit and OpenCV, backed by Microsoft, NVIDIA and Oracle certifications.</dd></div>
+        <div><dt>SAP development</dt><dd>ABAP Cloud, the RESTful Application Programming Model and Clean Core for S/4HANA. I'm an SAP Certified Back-End Developer.</dd></div>
+        <div><dt>Data and reporting</dt><dd>SQL databases, Power BI reports and analysis in Python with pandas and NumPy.</dd></div>
+      </dl>
+  </section>
 
-    <section id="contact" data-shot="contact" data-sign="Contact">
-      <div class="panel">
-        <h2>Tell me what you need built</h2>
-        <p class="lead">Send a few lines about the problem and who will use the result.</p>
-        <p class="email"><a href="mailto:zaidparvez05@gmail.com">zaidparvez05@gmail.com</a></p>
-        <div class="actions">
-          <button id="copy" class="button" type="button" data-email="zaidparvez05@gmail.com">Copy address</button>
-          <button id="pdf" class="link" type="button">Save this page as a PDF</button>
-        </div>
-        <p id="status" class="status" role="status"></p>
-        <footer>
-          <a class="link" href="https://www.linkedin.com/in/zaid-shaikh-645834287">LinkedIn</a>
-          <a class="link" href="https://github.com/AwakenZombie42">GitHub</a>
-        </footer>
+    <section id="offclock">
+      <h2>Off the clock</h2>
+      <p class="lead">I like machines that go fast, on the road and on my desk.</p>
+      <dl class="services">
+        <div><dt>Cars and bikes</dt><dd>The BMW M4 on this page is my favourite, here as a widebody. On two wheels it's the Triumph Speed 400.</dd></div>
+        <div><dt>Racing games</dt><dd>Forza Horizon 4 and 5, RIDE 5 and Assetto Corsa. GTA V when I'd rather break the rules.</dd></div>
+        <div><dt>PCs</dt><dd>I build and tune my own, then use them to make tools like LensGlass.</dd></div>
+      </dl>
+  </section>
+    </div>
+    <div class="open-road"></div>
+
+    <section id="contact">
+      <h2>Tell me what you need built</h2>
+      <p class="lead">Send a few lines about the problem and who will use the result.</p>
+      <p class="email"><a href="mailto:zaidparvez05@gmail.com">zaidparvez05@gmail.com</a></p>
+      <div class="actions">
+        <button id="copy" class="button" type="button" data-email="zaidparvez05@gmail.com">Copy address</button>
+        <a class="link" href="https://www.linkedin.com/in/zaid-shaikh-645834287">LinkedIn</a>
+        <a class="link" href="https://github.com/AwakenZombie42">GitHub</a>
+        <button id="pdf" class="link" type="button">Save this page as a PDF</button>
       </div>
+      <p id="status" class="status" role="status"></p>
+      <p class="credit">Car drawn from the 3D model <a href="https://sketchfab.com/3d-models/bmw-m4-4f23f654344945e2b291a957e5d2025a">BMW M4 by SABLE</a>, based on the <a href="https://sketchfab.com/3d-models/bmw-m4-modified-widebody-knitro-builds-6e325ec23a0f41c08366472b34b8f8c8">widebody by keyframesvisual</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
     </section>
   </main>
 
-  <p id="toast" class="toast" role="status"></p>
-  <div id="pads" class="pads" hidden>
-    <button type="button" data-key="left" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <button type="button" data-key="right" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-    <button type="button" data-key="brake">Brake</button>
-    <button type="button" data-key="gas">Gas</button>
-  </div>
+  <canvas id="strip" aria-hidden="true"></canvas>
+  <button id="pause" class="pause" type="button" aria-label="Pause the moving scene" hidden>Pause</button>
 
-  <script type="module" src="js/main.js?v=2"></script>
+  <script type="module" src="js/main.js?v=5"></script>
 </body>
 </html>
