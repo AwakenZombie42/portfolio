@@ -146,7 +146,7 @@ async function start() {
     b.addEventListener('pointerdown', set(true)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, set(false)); b.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  measure(); paint('black'); world.jump(scrollY * METRES);
+  measure(); paint($('#paint :checked').value); world.jump(scrollY * METRES);
   $('#dash').hidden = $('#paint').hidden = false;
   requestAnimationFrame(() => requestAnimationFrame(() => { document.body.classList.add('live'); world.ping(); }));
   road.addEventListener('webglcontextlost', () => { setRiding(false); document.body.classList.remove('live'); $('#dash').hidden = $('#paint').hidden = true; });
