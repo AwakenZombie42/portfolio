@@ -1,10 +1,11 @@
 /* The 3D dragon. Run "npm run build" after a change; the page loads the built file js/dragon.js.
    It really flies: the head steers toward a target (the cursor, a click, or its own route) and the
-   body follows the exact path the head took. */
+   neck and trunk follow the path it took. The tail is a chain of bones with weight, muscle and joint limits.
+   The skin is stretched over those bones every frame. */
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CustomBlending,
   DirectionalLight, DoubleSide, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, OneFactor, PMREMGenerator, PerspectiveCamera, PointLight, Points, RepeatWrapping, Scene, ShaderMaterial,
+  MeshStandardMaterial, OneFactor, PMREMGenerator, PerspectiveCamera, PointLight, Points, Quaternion, RepeatWrapping, Scene, ShaderMaterial,
   SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, WebGLRenderer, ACESFilmicToneMapping, AddEquation
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -149,20 +150,19 @@ function start() {
   const time = { value: 0 }, heat = { value: 1 };
   // Every shape carries its own shading (see taper and loft), so the materials only set the hue
   // Painted light: pale and rimmed on top, sinking to violet black underneath; worn, uneven skin
-  function lit(s, worn = true) {
+  function lit(s, worn = true, sink = 3) {
     if (worn) s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "float scaleH = texture2D(map, vMapUv).r, wear = texture2D(map, vMapUv * vec2(0.19, 0.33) + 0.37).r; diffuseColor.rgb *= (0.58 + 0.52 * scaleH) * (0.55 + 0.7 * wear);");
     s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
       { float top = smoothstep(-0.55, 0.85, normal.y), edge = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5);
-        diffuseColor.rgb *= ${worn ? "mix(vec3(0.16, 0.13, 0.26), vec3(1.9, 2.0, 1.95), top * top * top)" : "mix(0.6, 1.0, top)"};
+        diffuseColor.rgb *= ${worn ? "mix(vec3(0.16, 0.13, 0.26), vec3(1.9, 2.0, 1.95), pow(top, " + sink.toFixed(1) + "))" : "mix(0.6, 1.0, top)"};
         totalEmissiveRadiance += (vec3(0.26, 0.4, 0.42) * smoothstep(0.0, 0.9, normal.y) + vec3(0.12, 0.04, 0.26) * smoothstep(0.1, -0.8, normal.y)) * edge * ${worn ? "(0.35 + 0.65 * scaleH)" : "0.0"}; }`);
   }
-  const aged = (m) => { m.onBeforeCompile = (s) => lit(s); m.customProgramCacheKey = () => "aged"; return m; };
+  const aged = (m, sink) => { m.onBeforeCompile = (s) => lit(s, true, sink); m.customProgramCacheKey = () => "aged" + sink; return m; };
   const hide = aged(new MeshStandardMaterial({ color: "#2f3446", vertexColors: true, roughness: 0.5, metalness: 0.15, map: scales, bumpMap: scales, bumpScale: 2.4 }));
-  const skull = aged(new MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.15, map: scales, bumpMap: scales, bumpScale: 2.4 }));
-  const fang = new MeshBasicMaterial({ color: "#c98cf5", vertexColors: true }); // lit from inside the mouth
-  const horn = aged(new MeshStandardMaterial({ color: "#8d9f9d", vertexColors: true, roughness: 0.42, metalness: 0.1, map: grain, bumpMap: grain, bumpScale: 1.5 }));
+  const skull = aged(new MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.15, map: scales, bumpMap: scales, bumpScale: 2.4 }), 1.4);
+  const horn = aged(new MeshStandardMaterial({ color: "#8d9f9d", vertexColors: true, roughness: 0.42, metalness: 0.1, map: grain, bumpMap: grain, bumpScale: .8 }), 2);
   const claw = aged(new MeshStandardMaterial({ color: "#363d4d", vertexColors: true, roughness: 0.3, metalness: 0.2, map: grain, bumpMap: grain, bumpScale: 1.5 }));
-  const glowing = new MeshBasicMaterial({ color: "#9034ee" });
+  const glowing = new MeshBasicMaterial({ color: "#9034ee" }), maw = new MeshBasicMaterial({ vertexColors: true });
 
   const bodySkin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2, map: scales, bumpMap: scales, bumpScale: 1.7 });
   bodySkin.onBeforeCompile = (s) => { // fire showing through torn gaps along the neck, and a ghostly tail end
@@ -180,27 +180,31 @@ function start() {
   };
 
   // The wing is modelled flat and bent in the shader, so a flap costs nothing on the processor
-  const wingPose = { phi: { value: 0.3 }, bend: { value: 0.1 }, fold: { value: 1 } };
-  function bendable(m) {
+  const SEAM = 9, CHORD = 2.8; // points along the flank where the wing skin is sewn to the body
+  const poses = [0, 1].map(() => ({ phi: { value: 0.3 }, bend: { value: 0.1 }, fold: { value: 1 }, seam: { value: Array.from({ length: SEAM }, () => new Vector3()) }, lift: { value: new Array(SEAM).fill(0) } })); // lift: how far the spine has bent up or down behind the shoulder
+  function bendable(m, wingPose) {
     const worn = !m.transparent; m.customProgramCacheKey = () => "bent" + worn;
     m.onBeforeCompile = (s) => {
       lit(s, worn);
-      s.uniforms.uPhi = wingPose.phi; s.uniforms.uBend = wingPose.bend; s.uniforms.uFold = wingPose.fold;
-      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uPhi, uBend, uFold;")
+      s.uniforms.uPhi = wingPose.phi; s.uniforms.uBend = wingPose.bend; s.uniforms.uFold = wingPose.fold; s.uniforms.uSeam = wingPose.seam; s.uniforms.uLift = wingPose.lift;
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uPhi, uBend, uFold; uniform vec3 uSeam[" + SEAM + "]; uniform float uLift[" + SEAM + "]; attribute vec2 sewn;")
         .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
           { float a = uPhi + uBend * position.x; objectNormal.xy = mat2(cos(a), sin(a), -sin(a), cos(a)) * objectNormal.xy; }`)
         .replace("#include <begin_vertex>", `#include <begin_vertex>
           { float x = transformed.x * uFold, k = abs(uBend) < 0.002 ? 0.002 : uBend, a = uPhi + k * x, t = transformed.y;
-            transformed.z -= (1.0 - uFold) * transformed.x * 0.9;
+            float reach = transformed.x, b = clamp(-(transformed.z -= (1.0 - uFold) * reach * 0.9) / ${CHORD.toFixed(1)}, 0.0, 0.999) * float(${SEAM - 1}); int m = int(b);
+            float lift = mix(uLift[m], uLift[m + 1], fract(b)) * mix(1.0, 0.45, smoothstep(1.0, 3.0, reach)); // the wing flexes with the spine
             transformed.x = (sin(a) - sin(uPhi)) / k - t * sin(a);
-            transformed.y = (cos(uPhi) - cos(a)) / k + t * cos(a); }`);
+            transformed.y = (cos(uPhi) - cos(a)) / k + t * cos(a) + lift;
+            float q = clamp(sewn.y, 0.0, 0.999) * float(${SEAM - 1}); int i = int(q);
+            transformed = mix(transformed, mix(uSeam[i], uSeam[i + 1], fract(q)), sewn.x); }`);
     };
     return m;
   }
-  const wingSkin = bendable(new MeshStandardMaterial({ map: skin, emissiveMap: skin, color: "#a79fb4", emissive: "#b7a0d8", emissiveIntensity: 0.34, bumpMap: skin, bumpScale: 3, roughness: 0.9, metalness: 0, side: DoubleSide, transparent: true, alphaTest: .12 }));
-  const wingBone = bendable(new MeshStandardMaterial({ color: "#74888c", vertexColors: true, roughness: 0.6, metalness: 0.05, map: scales, bumpMap: scales, bumpScale: 1.8 }));
-  const wingRay = bendable(new MeshStandardMaterial({ color: "#4b475e", vertexColors: true, roughness: 0.7, metalness: 0, map: grain }));
-  const wingClaw = bendable(new MeshStandardMaterial({ color: "#3c4252", vertexColors: true, roughness: 0.25, metalness: 0.2, map: grain }));
+  const wingSkin = (pose) => bendable(new MeshStandardMaterial({ map: skin, emissiveMap: skin, color: "#a79fb4", emissive: "#b7a0d8", emissiveIntensity: 0.34, bumpMap: skin, bumpScale: 3, roughness: 0.9, metalness: 0, side: DoubleSide, transparent: true, alphaTest: .12 }), pose);
+  const wingBone = (pose) => bendable(new MeshStandardMaterial({ color: "#74888c", vertexColors: true, roughness: 0.6, metalness: 0.05, map: scales, bumpMap: scales, bumpScale: 1.8 }), pose);
+  const wingRay = (pose) => bendable(new MeshStandardMaterial({ color: "#4b475e", vertexColors: true, roughness: 0.7, metalness: 0, map: grain }), pose);
+  const wingClaw = (pose) => bendable(new MeshStandardMaterial({ color: "#3c4252", vertexColors: true, roughness: 0.25, metalness: 0.2, map: grain }), pose);
 
   /* ---------- Shapes ---------- */
 
@@ -220,14 +224,14 @@ function start() {
     return out;
   };
   // Tube that changes thickness along a curve: horns, legs, claws, wing bones. It gets darker toward the tip
-  function taper(points, radii, segs = 14, sides = 9, tip = .3) {
-    const curve = new CatmullRomCurve3(points), pos = [], uv = [], col = [], ref = v3(0.13, 1, 0.21);
+  function taper(points, radii, segs = 14, sides = 9, tip = .3, flat = 1) {
+    const curve = new CatmullRomCurve3(points), pos = [], uv = [], col = [], a = v3().crossVectors(v3(0.13, 1, 0.21), curve.getTangent(0));
     for (let i = 0; i <= segs; i++) {
       const t = i / segs, p = curve.getPoint(t), d = curve.getTangent(t);
-      const a = v3().crossVectors(ref, d).normalize(), b = v3().crossVectors(d, a);
+      a.addScaledVector(d, -a.dot(d)).normalize(); const b = v3().crossVectors(d, a); // carried along, so it never twists
       const k = t * (radii.length - 1), n = Math.min(Math.floor(k), radii.length - 2), r = lerp(radii[n], radii[n + 1], k - n);
       for (let j = 0; j <= sides; j++) {
-        const q = j / sides * Math.PI * 2, c = Math.cos(q) * r, s = Math.sin(q) * r;
+        const q = j / sides * Math.PI * 2, c = Math.cos(q) * r * flat, s = Math.sin(q) * r;
         pos.push(p.x + a.x * c + b.x * s, p.y + a.y * c + b.y * s, p.z + a.z * c + b.z * s);
         uv.push(t * 2, j / sides * 2); const shade = lerp(1, tip, t * t); col.push(shade, shade, shade);
       }
@@ -241,7 +245,7 @@ function start() {
       for (let j = 0; j <= sides; j++) {
         const q = j / sides * Math.PI * 2, c = Math.cos(q), s = Math.sin(q);
         pos.push(Math.sign(c) * Math.pow(Math.abs(c), 0.85) * w, (s > 0 ? s * up : s * down) + lift, z);
-        uv.push(z * 2.2, j / sides * 1.5); mix.copy(c2).lerp(c1, smooth(.5, 1.05, s)); col.push(mix.r, mix.g, mix.b);
+        uv.push(z * 2.2, j / sides * 1.5); mix.copy(c2).lerp(c1, smooth(.1, 1, s)); col.push(mix.r, mix.g, mix.b);
       }
     });
     return geometry(pos, uv, grid(rings.length - 1, sides).reverse(), col);
@@ -254,39 +258,40 @@ function start() {
   const add = (parent, g, m) => { const x = new Mesh(g, m); x.frustumCulled = false; parent.add(x); return x; };
   const both = (fn) => [1, -1].forEach(fn);
 
-  // A hooked beak over a deep jaw that hooks up to meet it
-  add(head, loft([[-.26, .1, .1, .1], [-.12, .15, .125, .1], [.02, .182, .145, .07], [.14, .172, .145, .045], [.26, .122, .115, .03], [.4, .09, .092, .03], [.56, .076, .084, .03],
-    [.68, .069, .09, .03], [.78, .052, .078, .035], [.86, .036, .05, .05, -.012], [.92, .02, .034, .05, -.055], [.95, .003, .01, .03, -.14]], "#a9bcb7", "#262b3a"), skull);
-  add(jaw, loft([[-.1, .1, .03, .1], [.04, .135, .02, .135], [.2, .11, .012, .125], [.38, .076, .01, .1], [.56, .056, .012, .082], [.68, .046, .018, .078], [.77, .036, .02, .085, -.012],
-    [.835, .022, .012, .085, -.045], [.86, .012, 0, .07, -.1], [.865, .002, 0, .02, -.2]], "#2b3140", "#20242f"), skull);
-  jaw.position.set(0, -.06, 0); head.add(jaw);
-  const gullet = new Sprite(new SpriteMaterial({ map: soft, color: "#8a2dff", blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: .6 })); gullet.position.set(0, -.1, .4); gullet.scale.setScalar(.75); head.add(gullet);
-  const throat = add(head, loft([[.02, .1, .02, .05], [.3, .075, .015, .05], [.6, .05, .01, .03]], "#fff", "#fff"), glowing);
-  throat.position.y = -.035;
-  add(jaw, taper([v3(0, .02, .1), v3(0, .05, .34), v3(.01, .035, .54), v3(.05, .1, .7)], [.045, .042, .03, .003], 14, 8), glowing); // tongue
-  // Spikes swept back from the skull like a mane: [x, y, z where it starts, then x, y, z where it ends, thickness]
-  const crest = [[.025, .14, .1, .03, .42, -.34, .03], [.05, .13, .02, .1, .47, -.62, .04], [.08, .13, .0, .2, .42, -.86, .044], [.11, .11, -.02, .32, .3, -.9, .044], [.14, .08, -.04, .42, .19, -.8, .04],
-    [.15, .04, -.05, .47, .06, -.74, .04], [.15, .0, -.07, .47, -.06, -.62, .036], [.14, -.03, -.08, .42, -.17, -.5, .032], [.1, .13, .12, .19, .27, -.24, .028], [.05, .14, .18, .08, .25, -.1, .02], [.14, .05, .05, .3, .1, -.3, .026]];
-  const beard = [[.13, -.02, -.02, .36, -.08, -.6, .042], [.13, -.06, .0, .33, -.2, -.52, .042], [.12, -.09, .04, .27, -.3, -.42, .038], [.09, -.12, .08, .19, -.36, -.3, .034], [.05, -.13, .12, .09, -.39, -.2, .03],
-    [.08, -.1, .2, .15, -.29, -.06, .026], [.04, -.11, .27, .06, -.3, .03, .022], [.06, -.085, .36, .1, -.22, .14, .018], [.03, -.085, .46, .04, -.22, .27, .015], [.04, -.075, .57, .055, -.17, .42, .012]];
+  // A deep wedge of a skull with a hooked beak, over a heavy jaw that hooks up in front and down at the chin
+  add(head, loft([[-.4, .01, .02, .02, .12], [-.36, .07, .09, .08, .125], [-.26, .13, .17, .13, .14], [-.12, .17, .23, .17, .15], [.03, .2, .245, .17, .15], [.18, .195, .215, .155, .15], [.33, .165, .165, .14, .145], [.46, .132, .125, .135, .145], [.6, .108, .1, .13, .145],
+    [.72, .094, .098, .125, .14], [.82, .074, .075, .12, .13], [.9, .05, .05, .125, .11], [.96, .028, .035, .12, .065], [1, .011, .025, .11, .0], [1.015, .002, .01, .07, -.08]], "#b3c4bf", "#8496a0", 24), skull);
+  add(jaw, loft([[-.26, .01, .01, .03, -.03], [-.2, .08, .02, .1], [-.1, .13, .03, .16], [.06, .155, .03, .22], [.22, .135, .02, .235], [.4, .105, .015, .195], [.56, .08, .015, .155], [.7, .062, .02, .13],
+    [.8, .05, .03, .125, .005], [.88, .035, .035, .15, .035], [.93, .02, .03, .15, .09], [.965, .008, .025, .1, .15], [.975, .002, .01, .03, .2]], "#5b6874", "#3c4553", 24), skull);
+  add(jaw, taper([v3(0, -.04, .56), v3(0, -.1, .78), v3(0, -.19, .86), v3(0, -.33, .79)], [.05, .062, .04, .001], 12, 8), claw); // chin spur
+  jaw.position.set(0, -.02, 0); head.add(jaw);
+  const gullet = new Sprite(new SpriteMaterial({ map: soft, color: "#8a2dff", blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: .6 })); gullet.position.set(0, -.12, .45); gullet.scale.setScalar(.8); head.add(gullet);
+  add(head, loft([[.02, .13, .03, .1], [.2, .15, .03, .05], [.45, .112, .03, .012], [.7, .078, .03, .012], [.86, .045, .03, .012]], "#5a18a8", "#a238f5"), maw); // the fire lights the whole mouth
+  add(jaw, loft([[.02, .12, .1, .03], [.2, .115, .06, .03], [.45, .085, .035, .03], [.72, .05, .035, .03], [.86, .025, .06, .03]], "#a238f5", "#5a18a8"), maw);
+  add(jaw, taper([v3(0, .06, .12), v3(0, .16, .3), v3(.01, .17, .52), v3(.02, .15, .68), v3(.04, .1, .84)], [.075, .05, .036, .022, .003], 20, 9, .75, 1.3), new MeshBasicMaterial({ color: "#bb5cf5", vertexColors: true })); // tongue
+  // Blades swept back from the skull and the jaw: [x, y, z where it starts, then x, y, z where it ends, thickness, sag]
+  const crest = [[.09, .32, -.08, .2, .8, -.64, .06, .05], [.14, .25, -.08, .31, .55, -.68, .055, .05], [.15, .13, -.02, .4, .44, -.95, .085, .08], [.13, .3, -.1, .25, .52, -.42, .035, .03], [.16, .07, -.02, .37, .2, -.72, .055, .04], [.15, .2, -.06, .36, .36, -.62, .04, .04],
+    [.055, .33, .27, .12, .8, .0, .036, .03], [.08, .33, .14, .15, .62, -.06, .032, .02], [.03, .37, .0, .05, .66, -.3, .035, .03], [.17, .27, .1, .24, .4, -.16, .026, .01], [.12, .3, .24, .17, .42, .06, .018, .01]];
+  const ruff = [[.14, -.06, .06, .34, -.3, -.84, .075, .05], [.14, -.12, .1, .3, -.44, -.6, .07, .04], [.15, -.04, .12, .27, -.13, -.36, .055, .02], [.14, -.1, .2, .25, -.26, -.24, .05, .02], [.13, -.02, .0, .37, -.17, -.66, .055, .04],
+    [.1, -.18, .12, .2, -.5, -.06, .05, .02], [.08, -.2, .22, .15, -.64, .1, .042, .02], [.06, -.18, .34, .1, -.55, .24, .034, .01], [.05, -.16, .5, .07, -.32, .42, .02, .01], [.04, -.14, .62, .05, -.25, .56, .014, 0]];
   both((m) => {
     const p = (x, y, z) => v3(x * m, y, z);
-    const spike = ([x, y, z, a, b, c, r]) => taper([p(x, y, z), p(lerp(x, a, .55), lerp(y, b, .4), lerp(z, c, .5)), p(a, b, c)], [r, r * .8, .002], 12, 6);
-    crest.forEach((k, i) => add(head, spike(k), i < 3 || i > 7 ? horn : claw));
-    beard.forEach((k) => add(jaw, spike(k), claw));
-    for (let i = 0; i < 6; i++) add(head, taper([p(.07 - i * .006, .125 - i * .006, .26 + i * .075), p(.08 - i * .006, .16 - i * .008, .2 + i * .075), p(.085 - i * .006, .165 - i * .008, .12 + i * .075)], [.016, .012, .001], 6, 5), horn); // snout ridge
-    add(head, taper([p(.045, .115, .36), p(.11, .165, .22), p(.18, .165, .06), p(.26, .2, -.16)], [.012, .036, .032, .003], 14, 9, .8), horn); // brow
-    add(head, taper([p(.034, .06, .72), p(.044, .083, .7), p(.045, .1, .6)], [.012, .02, .003]), horn);                                   // nostril
-    for (let i = 0; i < 9; i++) { // uneven needle teeth
-      const z = .2 + i * .069, x = lerp(.108, .046, i / 8), l = [.07, .11, .06, .13, .07, .1, .06, .12, .08][i];
-      add(head, taper([p(x, -.01, z), p(x * 1.06, -.01 - l * .55, z + .012), p(x, -.01 - l, z - .014)], [.013, .009, .001], 5, 6, .8), fang);
-      if (i < 8) add(jaw, taper([p(x * .86, 0, z), p(x * .94, l * .45, z), p(x * .88, l * .8, z - .012)], [.011, .008, .001], 5, 6, .8), fang);
+    const blade = ([x, y, z, a, b, c, r, sag]) => taper([p(x * .8, lerp(y, b, -.12), lerp(z, c, -.18)), p(lerp(x, a, .3), lerp(y, b, .22) - sag * .8, lerp(z, c, .25)), p(lerp(x, a, .7), lerp(y, b, .58) - sag, lerp(z, c, .62)), p(a, b, c)], [r * .9, r * 1.25, r * 1.05, r * .55, .002], 18, 8, .75, .42);
+    crest.forEach((k) => add(head, blade(k), horn));
+    ruff.forEach((k) => add(jaw, blade(k), claw));
+    add(head, taper([p(.05, .235, .76), p(.095, .235, .58), p(.145, .24, .43), p(.175, .285, .24), p(.2, .39, .0)], [.006, .024, .034, .032, .003], 20, 9, 1), horn);  // brow over the eye
+    add(head, taper([p(.06, .1, .74), p(.105, .09, .55), p(.15, .09, .32), p(.18, .12, .04), p(.2, .17, -.2)], [.004, .022, .036, .045, .01], 18, 9, .9), hide); // cheekbone
+    add(head, taper([p(.05, .215, .86), p(.08, .235, .78), p(.095, .21, .68)], [.008, .02, .006], 10, 7, .9), horn); // nostril rim
+    for (let i = 0; i < 11; i++) { // dark needle teeth in front of the glow
+      const z = .27 + i * .058, x = lerp(.17, .052, i / 10), l = [.08, .17, .1, .07, .11, .15, .07, .12, .08, .1, .06][i];
+      add(head, taper([p(x * .9, .07, z - .01), p(x, .0, z + .006), p(x * 1.02, -l * .55, z + .012), p(x * .96, -l, z - .024)], [.02, .014 + l * .06, .008 + l * .05, .001], 9, 8, 1.4), claw);
+      if (i < 9) add(jaw, taper([p(x * .7, -.03, z), p(x * .76, .02, z), p(x * .76, l * .4 + .02, z + .004), p(x * .72, l * .65 + .03, z - .014)], [.008, .02, .011, .001], 8, 7, 1.4), claw);
     }
-    const eye = add(head, new SphereGeometry(.034, 14, 10), new MeshBasicMaterial({ color: "#f0d8ff" }));
-    eye.position.set(.138 * m, .095, .2); eye.scale.set(.6, .5, 1.5);
-    const glow = new Sprite(new SpriteMaterial({ map: soft, color: "#a44dff", blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: .9 }));
-    glow.position.set(.17 * m, .1, .21); glow.scale.setScalar(.34); head.add(glow);
-    const nose = add(head, new SphereGeometry(.014, 10, 8), glowing); nose.position.set(.047 * m, .05, .74); nose.scale.set(.5, .8, 1.5);
+    const eye = add(head, new SphereGeometry(.036, 14, 10), new MeshBasicMaterial({ color: "#f0d8ff" }));
+    eye.position.set(.135 * m, .185, .43); eye.scale.set(.6, .5, 1.6); eye.rotation.x = .2;
+    const glow = new Sprite(new SpriteMaterial({ map: soft, color: "#a44dff", blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: .85 }));
+    glow.position.set(.18 * m, .185, .44); glow.scale.setScalar(.3); head.add(glow);
+    const nose = add(head, new SphereGeometry(.022, 10, 8), glowing); nose.position.set(.082 * m, .175, .765); nose.scale.set(.5, .6, 1.6);
   });
 
   /* ---------- Body ---------- */
@@ -330,15 +335,15 @@ function start() {
   /* ---------- Wings ---------- */
 
   function wingGeometry() {
-    const pos = [], uv = [], idx = [], U = 10, V = 16;
-    const patch = (fn) => {
+    const pos = [], uv = [], idx = [], sewn = [], U = 10, V = 16;
+    const patch = (fn, sew = () => 0) => {
       const base = pos.length / 3;
-      for (let i = 0; i <= U; i++) for (let j = 0; j <= V; j++) { const p = fn(i / U, j / V); pos.push(p.x, p.y, p.z); uv.push(p.x / WING, 1 - (.5 - p.z) / WING); }
+      for (let i = 0; i <= U; i++) for (let j = 0; j <= V; j++) { const p = fn(i / U, j / V); pos.push(p.x, p.y, p.z); uv.push(p.x / WING, 1 - (.5 - p.z) / WING); sewn.push(sew(i / U, j / V), j / V); }
       grid(U, V, idx, base);
     };
-    for (let f = 0; f <= LAST; f++) patch((u, v) => panel(f, u, v));
+    for (let f = 0; f <= LAST; f++) patch((u, v) => panel(f, u, v), f === LAST ? (u, v) => smooth(.1, .95, u) * smooth(0, .25, v) : undefined);
     patch((u, v) => v3().lerpVectors(shoulder, wrist, u).addScaledVector(v3(0, 0, -1), .12 * arch(u)).lerp(arm(1 - u), v)); // skin in front of the elbow
-    return geometry(pos, uv, idx);
+    const g = geometry(pos, uv, idx); g.setAttribute("sewn", new BufferAttribute(new Float32Array(sewn), 2)); return g;
   }
   const wingParts = [[wingGeometry(), wingSkin], [taper([P(-.14, -.04), arm(.8), arm(.6), arm(.4), arm(.2), wrist], [.12, .2, .175, .135, .115, .098, .09, .085], 28, 12, 1), wingBone],
     [taper([wrist, P(1.17, -.54), P(1.27, -.74), P(1.44, -.78)], [.085, .07, .04, .002], 14, 9), wingBone]]; // hook at the wrist, curling away from the body
@@ -348,31 +353,32 @@ function start() {
     const on = (d, h) => end.clone().addScaledVector(dir, d).addScaledVector(hook, h), k = i ? 1 : .8;
     wingParts.push([taper([on(-.06, 0), on(.12 * k, .025), on(.3 * k, -.02), on(.42 * k, -.16)], [.024, .036, .024, .001], 12, 8, .7), wingClaw]); // long black talon
   });
-  const wings = [1, -1].map((side) => {
-    const g = new Group(); g.matrixAutoUpdate = false; g.userData.side = side;
-    wingParts.forEach(([geo, mat]) => add(g, geo, mat)); dragon.add(g); return g;
+  const wings = [1, -1].map((side, n) => {
+    const own = new Map([wingSkin, wingBone, wingRay, wingClaw].map((make) => [make, make(poses[n])]));
+    const g = new Group(); g.matrixAutoUpdate = false; g.userData = { side, pose: poses[n] };
+    wingParts.forEach(([geo, make]) => add(g, geo, own.get(make))); dragon.add(g); return g;
   });
 
   /* ---------- Legs ---------- */
 
   // Upper limb, lower limb, foot. A front elbow bends back; a hind knee bends forward and its heel sits high, as in a cat. Claws reach forward (+z).
   function legGroup(size, hind) {
-    const g = new Group(); g.matrixAutoUpdate = false;
+    const g = new Group(), shin = new Group(); g.matrixAutoUpdate = shin.matrixAutoUpdate = false; g.add(shin);
     const [knee, ankle, foot] = hind ? [v3(.24, -.3, .24), v3(.31, -.54, -.12), v3(.35, -.64, .08)] : [v3(.3, -.23, -.2), v3(.42, -.42, .16), v3(.44, -.47, .29)];
     const [upper, lower, wrist] = hind ? [[.1, .21, .2, .13, .095], [.095, .11, .075, .055], [.055, .05, .06]] : [[.1, .18, .16, .115, .09], [.09, .112, .085, .06], [.06, .058, .062]];
-    const limb = (a, b, bulge, radii) => add(g, taper([a, v3().lerpVectors(a, b, .5).add(bulge), b], radii.map((r) => r * size), 16, 12, .8), hide);
-    limb(v3(-.06, .03, 0), knee, v3(0, .03, 0), upper); limb(knee, ankle, v3(.02, 0, hind ? -.03 : .02), lower); limb(ankle, foot, v3(0, .01, 0), wrist);
+    const limb = (on, a, b, bulge, radii) => add(on, taper([a, v3().lerpVectors(a, b, .5).add(bulge), b], radii.map((r) => r * size), 16, 12, .8), hide);
+    limb(g, v3(-.06, .03, 0), knee, v3(0, .03, 0), upper); limb(shin, knee, ankle, v3(.02, 0, hind ? -.03 : .02), lower); limb(shin, ankle, foot, v3(0, .01, 0), wrist);
     [[knee, .22], [v3().lerpVectors(knee, ankle, .35), .15], [v3().lerpVectors(knee, ankle, .65), .1]].forEach(([q, l]) => // spikes off the joint
-      add(g, taper([q, q.clone().add(v3(l * .35, l * .3, -l * .5)), q.clone().add(v3(l * .45, l * .3, -l * 1.1))], [.045, .028, .001], 8, 6), horn));
+      add(shin, taper([q, q.clone().add(v3(l * .35, l * .3, -l * .5)), q.clone().add(v3(l * .45, l * .3, -l * 1.1))], [.045, .028, .001], 8, 6), horn));
     [[-.13, .15], [-.045, .23], [.05, .23], [.14, .15], [-.07, -.1]].forEach(([x, z]) => { // four toes and one behind
       const mid = foot.clone().add(v3(x * .6, .03, z * .5)), end = foot.clone().add(v3(x, -.02, z)), d = Math.sign(z);
-      add(g, taper([foot, mid, end], [.045, .036, .028], 7, 8, .8), hide);
-      add(g, taper([end, end.clone().add(v3(x * .25, .025, .09 * d)), end.clone().add(v3(x * .3, -.07, .17 * d))], [.031, .021, .001], 8, 6), claw);
+      add(shin, taper([foot, mid, end], [.045, .036, .028], 7, 8, .8), hide);
+      add(shin, taper([end, end.clone().add(v3(x * .25, .025, .09 * d)), end.clone().add(v3(x * .3, -.07, .17 * d))], [.031, .021, .001], 8, 6), claw);
     });
-    return g;
+    g.userData = { shin, knee }; return g;
   }
   const legs = [[SHOULDER - .02, 1, 1.15], [SHOULDER - .02, -1, 1.15], [HIP, 1, 1.12], [HIP, -1, 1.12]].map(([s, side, size]) => {
-    const g = legGroup(size, s > .4); g.userData = { s, side, size }; dragon.add(g); return g;
+    const g = legGroup(size, s > .4); Object.assign(g.userData, { s, side, size }); dragon.add(g); return g;
   });
 
   // Join the shapes that share a material: far fewer draw calls
@@ -381,7 +387,7 @@ function start() {
     [...group.children].forEach((x) => { if (x.isMesh && x.geometry.attributes.color) kinds.set(x.material, [...kinds.get(x.material) || [], x]); });
     kinds.forEach((list, material) => { group.remove(...list); add(group, mergeGeometries(list.map((x) => x.geometry)), material); });
   }
-  [head, jaw, ...wings, ...legs].forEach(fuse);
+  [head, jaw, ...wings, ...legs, ...legs.map((g) => g.userData.shin)].forEach(fuse);
 
   /* ---------- Fire ---------- */
 
@@ -418,47 +424,84 @@ function start() {
     fireMat.uniforms.uScale.value = H * renderer.getPixelRatio() * 1.6 * S;
   }
 
+  const gaze = v3(); // where the head points
   function reset() {
-    pos.set(-viewW * .56, viewH * .12, -.6); dir.set(1, .15, .1).normalize(); trail = [];
+    pos.set(-viewW * .56, viewH * .12, -.6); dir.set(1, .15, .1).normalize(); trail = []; spin.set(0, 0, 0); gaze.copy(dir); fresh = true; lap = .6;
     for (let i = 0; i < 160; i++) trail.push({ x: pos.x - i * .06, y: pos.y - i * .012, z: pos.z - i * .006, bank: 0 });
   }
 
+  let lap = .6;
   function chooseGoal(now) {
     const t = time.value;
     if (now < call.until) { goal.copy(toWorld(call.x, call.y, .3)); return; }
     if (pointer.on && now - pointer.at < 2600) { // circle the cursor instead of sitting on it
       goal.copy(toWorld(pointer.x, pointer.y, .2));
-      goal.x += Math.cos(t * 1.7) * 1.25 * S; goal.y += Math.sin(t * 1.7) * .95 * S; return;
+      goal.x += Math.cos(t * .9) * 1.25 * S; goal.y += Math.sin(t * .9) * .95 * S; return;
     }
-    // Its own route: wide loops over the whole screen, sometimes close to the viewer, sometimes far away
-    goal.set(Math.sin(t * .53) * viewW * .42, Math.sin(t * .81 + 1.1) * viewH * .33, Math.sin(t * .37) * 2 - .9);
+    // Its own route: a figure eight across the screen, sometimes close, sometimes far away. The goal stays a fixed stretch ahead of the nose
+    const route = () => { const a = Math.sin(lap), b = Math.sin(lap * 2); goal.set((wide ? a * .34 : b * .2) * viewW, (wide ? b * .18 : a * .3) * viewH, Math.sin(t * .37) * 1.6 - .9); };
+    route(); for (let i = 0; i < 200 && goal.distanceTo(pos) < 2.4 * S; i++) { lap += .02; route(); }
   }
 
-  const tmp = v3(), axis = v3();
+  const tmp = v3(), axis = v3(), spin = v3(), BEND = 2.2;
   function steer(dt, now) {
     chooseGoal(now);
     aim.subVectors(goal, pos); const far = aim.length(); aim.normalize();
-    const angle = Math.acos(clamp(dir.dot(aim), -1, 1)), turn = Math.min(angle, (1.9 + rush * 2) * dt);
+    for (const [k, size] of [["x", viewW], ["y", viewH]]) aim[k] -= Math.sign(pos[k]) * 2 * smooth(.34, .5, Math.abs(pos[k]) / size); // turns are wide, so it starts them before the edge
+    aim.normalize();
+    const speed = Math.min((1.9 + far * .5 + rush * 5) * S, 8 * S);
+    const angle = Math.acos(clamp(dir.dot(aim), -1, 1)), rate = Math.min(angle * 3, speed / (BEND * S)); // never tighter than the spine can bend
     axis.crossVectors(dir, aim);
     if (axis.lengthSq() < 1e-6) axis.set(0, 0, 1);
-    axis.normalize(); dir.applyAxisAngle(axis, turn); dir.z = clamp(dir.z, -.5, .5); dir.normalize();
-    bank = lerp(bank, clamp(axis.z * (turn / dt) * .42, -.8, .8), 1 - Math.exp(-dt * 3));
-    const speed = Math.min((1.9 + far * .5 + rush * 5) * S, 8 * S);
+    spin.lerp(axis.normalize().multiplyScalar(rate), 1 - Math.exp(-dt * 5));
+    const turn = spin.length(); if (turn > 1e-5) dir.applyAxisAngle(axis.copy(spin).divideScalar(turn), turn * dt);
+    dir.z = clamp(dir.z, -.5, .5); dir.normalize();
+    bank = lerp(bank, clamp(spin.z * .42, -.8, .8), 1 - Math.exp(-dt * 3));
     pos.addScaledVector(dir, speed * dt);
     trail.unshift({ x: pos.x, y: pos.y, z: pos.z, bank });
     // Wings beat faster when it climbs or hurries, and glide in between
     const effort = clamp(.45 + dir.y * .5 + (speed / S - 2) * .16, .12, 1.15);
     beat += dt * (3.6 + effort * 3.6);
     const power = lerp(.2, 1, clamp(effort + .35 * Math.sin(time.value * .6), 0, 1));
-    wingPose.phi.value = .2 + .62 * power * Math.sin(beat); wingPose.bend.value = -.08 + .36 * power * Math.sin(beat - 1.15);
-    wingPose.fold.value = lerp(wingPose.fold.value, dir.y < -.55 ? .66 : 1, 1 - Math.exp(-dt * 3));
+    // Wings stop above the legs on the way down, and the one inside a turn tucks in
+    poses.forEach((pose, n) => {
+      pose.phi.value = .42 + .42 * power * Math.sin(beat); pose.bend.value = -.05 + .3 * power * Math.sin(beat - 1.15);
+      const inner = Math.max(0, (n ? 1 : -1) * bank); pose.fold.value = lerp(pose.fold.value, dir.y < -.55 ? .66 : 1 - .25 * inner, 1 - Math.exp(-dt * 3));
+    });
   }
 
   // Joints at equal distances along the path the head took
   const joints = Array.from({ length: RINGS + 1 }, () => ({ p: v3(), f: v3(), x: v3(), y: v3(), bank: 0 }));
-  const REF = v3(), upright = (f, lean) => REF.set(0, .15 + lean * (1 - Math.abs(f.y)), .8); // seen from the side in level flight, from above in a climb
-  const basis = new Matrix4(), scaleM = new Matrix4();
-  function layBody() {
+  const REF = v3(), upright = (f, lean, face = .8) => REF.set(0, .15 + lean * (1 - Math.abs(f.y)), face); // seen from the side in level flight, from above in a climb
+  const basis = new Matrix4(), scaleM = new Matrix4(), twistM = new Matrix4();
+  const hip = Math.round(HIP * RINGS), TAIL = 16, tail = Array.from({ length: TAIL + 1 }, () => ({ p: v3(), v: v3() }));
+  const back = v3(), rest = v3(), d = v3(), was = v3(), side = v3(), up = v3(), twist = new Quaternion(); let fresh = true;
+  // Tail bones: each one is dragged along by its own weight, pulled straight by muscle, and stopped by its joint
+  function swingTail(dt) {
+    const o = joints[hip], long = LENGTH * S * (1 - HIP) / TAIL;
+    back.subVectors(o.p, joints[hip - 4].p).normalize(); side.copy(o.x); up.copy(o.y); tail[0].p.copy(o.p);
+    for (let i = 1; i <= TAIL; i++) {
+      const b = tail[i], from = tail[i - 1].p, k = i / TAIL;
+      rest.copy(back).applyAxisAngle(up, (.03 + .1 * k) * Math.sin(time.value * 2.2 - i * .5))
+        .applyAxisAngle(side, .035 * Math.sin(beat - 1.5 - i * .35) + .3 * smooth(.66, .85, k)); // a wave runs down it, and the ghostly tip curls
+      if (fresh) { b.p.copy(from).addScaledVector(rest, long); b.v.set(0, 0, 0); }
+      was.copy(b.p); b.p.addScaledVector(b.v, dt);
+      d.subVectors(b.p, from).normalize().lerp(rest, 1 - Math.exp(-dt * lerp(16, 5, k))).normalize();
+      const bend = d.angleTo(rest), most = lerp(.07, .26, k);
+      if (bend > most) d.lerpVectors(rest, d, most / bend).normalize();
+      b.p.copy(from).addScaledVector(d, long);
+      b.v.subVectors(b.p, was).divideScalar(dt).multiplyScalar(Math.exp(-dt * 2.5)).clampLength(0, 10 * S);
+      twist.setFromUnitVectors(back, d); side.applyQuaternion(twist); up.applyQuaternion(twist); back.copy(d);
+    }
+    fresh = false;
+    back.copy(tail[0].p).multiplyScalar(2).sub(tail[1].p);
+    for (let i = hip + 1; i <= RINGS; i++) { // a smooth curve through the bones
+      const q = (i - hip) / (RINGS - hip) * TAIL, n = Math.min(Math.floor(q), TAIL - 1), u = q - n, a = n ? tail[n - 1].p : back, b = tail[n].p, c = tail[n + 1].p, e = n + 2 <= TAIL ? tail[n + 2].p : c;
+      const bow = (k) => .5 * (2 * b[k] + (c[k] - a[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - e[k]) * u * u + (3 * b[k] - a[k] - 3 * c[k] + e[k]) * u * u * u);
+      joints[i].p.set(bow("x"), bow("y"), bow("z"));
+    }
+  }
+  function layBody(dt) {
     const step = LENGTH * S / RINGS; let k = 0, done = 0;
     for (let i = 0; i <= RINGS; i++) {
       const want = i * step; let seg = 0;
@@ -475,15 +518,17 @@ function start() {
       o.x.crossVectors(upright(o.f, .85), o.f).normalize().applyAxisAngle(o.f, -o.bank); o.y.crossVectors(o.f, o.x);
     });
     frames();
-    // The tail snakes and the body rises and falls with the wingbeat
+    // The trunk rises and falls with the wingbeat, and the neck arches
     joints.forEach((o, i) => {
       const s = i / RINGS;
-      o.p.addScaledVector(o.x, Math.sin(time.value * 2.6 - s * 11) * .17 * S * s * s + Math.sin(time.value * 2.1 - s * 9) * .025 * S);
-      o.p.addScaledVector(o.y, (-Math.sin(beat - s * 2.5) * .06 + (s < .3 ? .4 * Math.sin(Math.PI * s / .3) ** 2 : 0)) * S); // the neck arches
+      o.p.addScaledVector(o.x, Math.sin(time.value * 2.1 - s * 9) * .025 * S);
+      o.p.addScaledVector(o.y, (-Math.sin(beat - s * 2.5) * .06 + (s < .3 ? .4 * Math.sin(Math.PI * s / .3) ** 2 : 0)) * S);
     });
-    const from = Math.round(.86 * RINGS), curl = v3().copy(joints[from].f).negate(), hinge = joints[from].x.clone(); // the ghostly tail end curls like a whip
-    for (let i = from + 1; i <= RINGS; i++) { curl.applyAxisAngle(hinge, .3 + .05 * Math.sin(time.value * 1.3)); joints[i].p.copy(joints[i - 1].p).addScaledVector(curl, step * lerp(1.5, .7, (i - from) / (RINGS - from))); }
-    frames();
+    frames(); swingTail(dt);
+    for (let i = hip; i <= RINGS; i++) { // carry the hip's direction down the tail so it never twists
+      const o = joints[i], a = joints[i - 1]; o.f.subVectors(a.p, joints[Math.min(i + 1, RINGS)].p).normalize();
+      if (i > hip) { twist.setFromUnitVectors(a.f, o.f); o.x.copy(a.x).applyQuaternion(twist); o.x.addScaledVector(o.f, -o.x.dot(o.f)).normalize(); o.y.crossVectors(o.f, o.x); }
+    }
 
     const vp = bodyGeo.attributes.position.array, vn = bodyGeo.attributes.normal.array; let n = 0;
     joints.forEach((o, i) => {
@@ -503,19 +548,29 @@ function start() {
   }
 
   const mouth = v3(), look = v3(), turned = { x: v3(), y: v3() };
-  function dress() {
+  function dress(dt) {
     const at = (s) => joints[Math.round(s * RINGS)];
-    // The head looks a little ahead of the body, toward the goal
-    const o = joints[1], h = { p: o.p.clone(), f: look.copy(o.f).lerp(aim, .28).normalize().clone(), x: v3(), y: v3() };
-    h.x.crossVectors(upright(h.f, 1.9), h.f).normalize().applyAxisAngle(h.f, -bank * .6); h.y.crossVectors(h.f, h.x);
-    place(head.matrix, h, 0, .01 * S, .16 * S, S * 1.25);
+    // The head looks a little ahead of the body, toward the goal, as far as the neck allows
+    { const f = joints[1].f, bend = f.angleTo(aim); gaze.lerp(tmp.copy(f).lerp(aim, bend > .01 ? Math.min(.4, .35 / bend) : 0), 1 - Math.exp(-dt * 6)).normalize(); look.copy(gaze); }
+    const o = joints[1], h = { p: o.p.clone(), f: look, x: v3(), y: v3() };
+    h.x.crossVectors(upright(h.f, 1.9, .35), h.f).normalize().applyAxisAngle(h.f, -bank * .6); h.y.crossVectors(h.f, h.x);
+    place(head.matrix, h, 0, -.13 * S, .14 * S, S * 1.22);
     jaw.rotation.x = .46 + .08 * Math.sin(time.value * 1.4) + Math.min(blaze, 1) * .35;
-    mouth.copy(h.p).addScaledVector(h.f, 1.02 * S).addScaledVector(h.y, -.16 * S);
+    mouth.copy(h.p).addScaledVector(h.f, 1.02 * S).addScaledVector(h.y, -.3 * S);
     flame.position.copy(mouth);
     wings.forEach((g) => { place(g.matrix, at(SHOULDER + .012), g.userData.side * girth(SHOULDER) * .62 * S, girth(SHOULDER) * .52 * S, 0, g.userData.side * S * 1.2, S * 1.2); });
+    wings.forEach((g) => { // sew the inner edge to the flank, wherever the trunk bends
+      twistM.copy(g.matrix).invert();
+      g.userData.pose.seam.value.forEach((q, i) => { const k = i / (SEAM - 1), s = SHOULDER + .012 + k * 1.7 * 1.2 / LENGTH, j = at(s); q.copy(j.p).addScaledVector(j.x, g.userData.side * girth(s) * lerp(.62, .84, k) * S).addScaledVector(j.y, girth(s) * lerp(.52, .4, k) * S).applyMatrix4(twistM); });
+      const lift = g.userData.pose.lift.value; // bend the wing along the spine, with room above the hips for the legs and spikes
+      lift.forEach((_, i) => { const k = i / (SEAM - 1) * CHORD; lift[i] = clamp(tmp.copy(at(SHOULDER + .012 + k * 1.2 / LENGTH).p).applyMatrix4(twistM).y + girth(SHOULDER) * .52 / 1.2, -1, 1) + .2 * smooth(.4, 1.2, k) + .16 * smooth(1.4, 2.2, k); });
+    });
     legs.forEach((g) => {
       const { s, side, size } = g.userData, j = at(s), swing = Math.sin(beat - s * 5) * .02 * S;
       place(g.matrix, j, side * girth(s) * (s === HIP ? .4 : .55) * S, -girth(s) * .55 * S + swing, 0, side * S * size, S * size);
+      const { shin, knee } = g.userData; // hip and knee swing after the wingbeat
+      g.matrix.multiply(basis.makeRotationX(.09 * Math.sin(beat - s * 5 - .5)));
+      shin.matrix.makeRotationX(.15 * Math.sin(beat - s * 5 - 1.4)).setPosition(knee).multiply(basis.makeTranslation(-knee.x, -knee.y, -knee.z));
     });
     spikes.forEach(([s, a, size], i) => {
       const j = at(s), sin = Math.sin(a), cos = Math.cos(a);
@@ -563,11 +618,11 @@ function start() {
     // Scrolling moves the page past the dragon; it gets carried along, then hurries back
     const moved = clamp(window.scrollY - lastScroll, -160, 160); lastScroll = window.scrollY;
     if (moved && !still) {
-      const lift = moved / H * viewH * .55; pos.y += lift; for (const p of trail) p.y += lift;
-      const out = clamp(pos.y, -viewH * .95, viewH * .95) - pos.y; if (out) { pos.y += out; for (const p of trail) p.y += out; }
+      const shift = (y) => { pos.y += y; for (const p of trail) p.y += y; for (const b of tail) b.p.y += y; }; shift(moved / H * viewH * .55);
+      const out = clamp(pos.y, -viewH * .95, viewH * .95) - pos.y; if (out) shift(out);
       rush = Math.min(1, rush + Math.abs(moved) / 260);
     }
-    steer(dt, now); layBody(); dress(); burn(dt);
+    steer(dt, now); layBody(dt); dress(dt); burn(dt);
     const lit = pointer.on && now - pointer.at < 6000;
     torch.intensity = lerp(torch.intensity, lit ? 6 : 0, 1 - Math.exp(-dt * 4));
     if (lit) torch.position.copy(toWorld(pointer.x, pointer.y, 1.6));
