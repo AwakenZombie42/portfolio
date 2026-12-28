@@ -167,7 +167,7 @@
   }
   const fireGlow = layer(128, 128, (g) => {
     const f = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    f.addColorStop(0, "rgba(68,242,110,.9)"); f.addColorStop(0.4, "rgba(68,242,110,.3)"); f.addColorStop(1, "rgba(68,242,110,0)");
+    f.addColorStop(0, "rgba(196,110,255,.9)"); f.addColorStop(0.4, "rgba(196,110,255,.3)"); f.addColorStop(1, "rgba(196,110,255,0)");
     g.fillStyle = f; g.fillRect(0, 0, 128, 128);
   });
 

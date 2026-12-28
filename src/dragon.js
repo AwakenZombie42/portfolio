@@ -14,7 +14,7 @@ let renderer = null;
 try {
   renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
 } catch { canvas.remove(); document.querySelector(".hint")?.remove(); /* no WebGL: the cave stays, without a dragon */ }
-if (renderer) start();
+if (renderer) window.addEventListener("load", () => requestAnimationFrame(() => setTimeout(start))); // show the page first, painting the dragon takes a moment
 
 function start() {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -27,7 +27,7 @@ function start() {
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   const scene = new Scene(), camera = new PerspectiveCamera(34, 1, 0.1, 60);
-  camera.position.z = 11;
+  camera.position.z = 11; camera.updateMatrixWorld();
 
   /* ---------- Light ---------- */
 
@@ -56,17 +56,23 @@ function start() {
     if (srgb) t.colorSpace = SRGBColorSpace;
     return t;
   }
-  // Overlapping scales; bright = raised, dark = the gap between two scales. No two are alike.
+  // Overlapping shards; bright = raised, dark = the gap between two. No two are alike.
   const scales = paint(512, 512, (g, w, h) => {
     g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
     const n = 8, s = w / n, wear = Array.from({ length: n * n * 2 }, () => [rnd(), rnd(), rnd()]);
     for (let row = n * 2 + 1; row >= -2; row--) for (let col = -1; col <= n; col++) {
       const [a, b, c] = wear[((row + n * 2) % (n * 2)) * n + (col + n) % n]; // same scale on both sides of the seam
-      const x = row * s / 2 + (a - .5) * s * .22, y = (col + (row & 1 ? 0.5 : 0) + 0.5) * s + (b - .5) * s * .2, r = s * (.52 + c * .16), top = 150 + a * 105;
+      const x = row * s / 2 + (a - .5) * s * .22, y = (col + (row & 1 ? 0.5 : 0) + 0.5) * s + (b - .5) * s * .2, r = s * (.46 + c * .16), top = 130 + a * 125;
       const f = g.createRadialGradient(x - r * 0.2, y, 0, x, y, r), grey = (k) => `rgb(${[0, 0, 0].fill(top * k | 0)})`;
       f.addColorStop(0, grey(1)); f.addColorStop(0.55, grey(.72)); f.addColorStop(0.88, grey(.4)); f.addColorStop(1, "#000");
-      g.fillStyle = f; g.beginPath(); g.ellipse(x, y, r * 1.1, r * 0.8, 0, 0, 7); g.fill();
+      g.fillStyle = f; g.beginPath(); g.moveTo(x - r * 2.1, y); g.quadraticCurveTo(x - r * .2, y - r * 1.5, x + r * 1.7, y + (b - .5) * r); g.quadraticCurveTo(x - r * .2, y + r * 1.5, x - r * 2.1, y); g.fill();
+      g.strokeStyle = `rgba(255,255,255,${.12 + c * .25})`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - r * 1.2, y); g.lineTo(x + r * 1.3, y + (b - .5) * r * .8); g.stroke(); // keel
     }
+  });
+  // Long grooves for horns and claws
+  const grain = paint(256, 128, (g, w, h) => {
+    g.fillStyle = "#ccc"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { g.globalAlpha = .15 + rnd() * .4; g.fillStyle = rnd() < .6 ? "#222" : "#fff"; g.fillRect(-9, rnd() * h, w + 18, .6 + rnd() * 2.2); }
   });
   // Wing plan (x is outward, -z is toward the tail)
   const P = (x, back) => v3(x, 0, -back);
@@ -90,39 +96,43 @@ function start() {
     const at = (f, u, v) => { const p = panel(f, u, v); return [p.x / WING * w, (.5 - p.z) / WING * h]; };
     const shape = (pts) => { g.beginPath(); pts.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); };
     const tone = (stops, v) => { let i = 0; while (i < stops.length - 2 && v > stops[i + 1][0]) i++; const [a, c] = stops[i], [b, d] = stops[i + 1]; return "#" + new Color(c).lerp(new Color(d), clamp((v - a) / (b - a), 0, 1)).getHexString(); };
-    const web = [[0, "#4c5a62"], [.2, "#363c4b"], [.5, "#262536"], [.8, "#13101c"], [1, "#07060b"]];
-    const light = [[0, "#5b5c6b"], [.18, "#6b4d6b"], [.45, "#71367f"], [.7, "#4a2062"], [.9, "#1d0f2b"], [1, "#0b0711"]];
+    const web = [[0, "#56666d"], [.16, "#343b4a"], [.45, "#1a1a29"], [.8, "#0d0b14"], [1, "#050408"]];
+    const light = [[0, "#4f5463"], [.18, "#5c4562"], [.45, "#5f3273"], [.72, "#482262"], [.9, "#201130"], [1, "#0b0711"]];
+    const hot = [[0, "#6a6672"], [.2, "#a5707f"], [.45, "#ab5a96"], [.7, "#7c3c96"], [.88, "#33184a"], [1, "#0d0814"]];
     g.fillStyle = "#1d1729"; g.fillRect(0, 0, w, h);
     for (let f = 0; f <= LAST; f++) for (let j = 24; j--;) {
       const v = j / 24, up = [], down = [];
       for (let i = 0; i <= 12; i++) { up.push(at(f, i / 12, v)); down.unshift(at(f, i / 12, v + .06)); }
       g.fillStyle = tone(web, v); shape([...up, ...down]); g.fill();
     }
-    g.filter = "blur(5px)";
-    for (let f = 0; f <= LAST; f++) for (let v = .06; v < .95;) { // light shining through long cells
-      const long = .2 + rnd() * .12, n = Math.round(3 + v * (f === LAST ? 7 : 3));
-      for (let k = 0; k < n; k++) {
-        const gap = .03 + rnd() * .1, a = (k + gap) / n, b = (k + 1 - gap) / n, m = (a + b) / 2, v0 = v + (rnd() - .5) * .2, v1 = v0 + long * (.8 + rnd() * .5);
-        const mid = (v0 + v1) / 2, [x0, y0] = at(f, m, Math.max(0, v0)), [x1, y1] = at(f, m, Math.min(1, v1));
-        g.globalAlpha = .4 + rnd() * .45; g.fillStyle = tone(light, mid + (rnd() - .5) * .16);
-        g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(...at(f, a - .3 / n, mid), x1, y1); g.quadraticCurveTo(...at(f, b + .3 / n, mid), x0, y0); g.fill();
+    const cells = (f) => f === LAST ? 8 : 4;
+    for (const [fat, fade, soft] of [[.86, .9, 3], [.5, .7, 9]]) { // light shining through long leaf-shaped cells
+      const sheet = document.createElement("canvas"), c = sheet.getContext("2d"); sheet.width = w; sheet.height = h;
+      for (let f = 0; f <= LAST; f++) for (let k = 0, n = cells(f); k < n; k++) for (let v = .05 + rnd() * .12; v < .97;) {
+        const long = .2 + rnd() * .26, mid = v + long / 2, u = (k + .5 + (rnd() - .5) * .3) / n, half = .5 / n * fat * (.75 + rnd() * .35);
+        c.globalAlpha = fade * (.6 + rnd() * .4); c.fillStyle = tone(fat < 1 ? hot : light, mid + (rnd() - .5) * .12);
+        const a = at(f, u, v), b = at(f, u + (rnd() - .5) * .03, Math.min(1, v + long));
+        c.beginPath(); c.moveTo(...a); c.quadraticCurveTo(...at(f, u - half * 2, mid), ...b); c.quadraticCurveTo(...at(f, u + half * 2, mid), ...a); c.fill();
+        v += long * (.8 + rnd() * .15);
       }
-      v += long * .5;
+      g.globalAlpha = 1; g.filter = `blur(${soft}px)`; g.drawImage(sheet, 0, 0); g.filter = "none"; // blurred once, not per cell
     }
-    g.filter = "none"; g.lineCap = "round";
-    for (let f = 0; f <= LAST; f++) for (let k = 0; k < 16; k++) { // strands growing out of the arm
-      let u = rnd(), v = 0, drift = 0; const end = .3 + rnd() * .6;
+    g.lineCap = "round";
+    const tendon = (f, u, v, end, wide, forks) => { // pale strands fanning out of the arm, thinning as they fork
+      const from = v; let drift = 0;
       while (v < end) {
-        const [x, y] = at(f, u, v), n = v + .025; drift = drift * .8 + (rnd() - .5) * .02; u = clamp(u + drift, 0, 1);
-        g.globalAlpha = .42 * (1 - v / end); g.strokeStyle = "#93a5a5"; g.lineWidth = 1 + 5 * (1 - v / end); g.beginPath(); g.moveTo(x, y); g.lineTo(...at(f, u, n)); g.stroke(); v = n;
+        const q = (v - from) / (end - from), [x, y] = at(f, u, v); drift = drift * .85 + (rnd() - .5) * .012; u = clamp(u + drift, 0, 1); v += .02;
+        g.globalAlpha = .8 * (1 - q) * (1 - v * .6); g.strokeStyle = "#a3babd"; g.lineWidth = .6 + wide * (1 - q); g.beginPath(); g.moveTo(x, y); g.lineTo(...at(f, u, v)); g.stroke();
+        if (forks && rnd() < .1) { tendon(f, clamp(u + (rnd() - .5) * .04, 0, 1), v, Math.min(1, v + .16 + rnd() * .2), wide * (1 - q) * .7, forks - 1); drift += (rnd() - .5) * .03; }
       }
-    }
+    };
+    for (let f = 0; f <= LAST; f++) for (let k = 0, n = cells(f) * 3; k <= n; k++) tendon(f, clamp((k + (rnd() - .5) * .8) / n, 0, 1), 0, .18 + rnd() * rnd() * .6, 8, 2);
     g.globalAlpha = 1; g.globalCompositeOperation = "destination-out"; // tear the edge into strips
     for (let f = 0; f <= LAST; f++) {
       const rip = [at(f, -.02, 1.08)];
-      for (let u = 0, deep = false; u < 1; u += .012 + rnd() * .035, deep = !deep) rip.push(at(f, u, 1 - (deep ? .05 + rnd() * rnd() * .3 : rnd() * .035) * Math.min(1, arch(u) * 3)));
+      for (let u = 0, deep = false; u < 1; u += deep ? .004 + rnd() * .014 : .008 + rnd() * rnd() * .09, deep = !deep) rip.push(at(f, u, 1 - (deep ? rnd() * .02 : .025 + rnd() * .09 + (rnd() < .12 ? .1 : 0)) * Math.min(1, arch(u) * 3))); // drips
       rip.push(at(f, 1, 1), at(f, 1.02, 1.08), at(f, .5, 1.3)); shape(rip); g.fill();
-      for (let k = 0; k < 4; k++) { const [x, y] = at(f, .15 + rnd() * .7, .66 + rnd() * .18); g.beginPath(); g.ellipse(x, y, 4 + rnd() * 9, 8 + rnd() * 20, rnd() * 3, 0, 7); g.fill(); }
+      for (let k = 0; k < 2; k++) { const [x, y] = at(f, .25 + rnd() * .5, .8 + rnd() * .08); g.beginPath(); g.ellipse(x, y, 3 + rnd() * 7, 6 + rnd() * 16, rnd() * 3, 0, 7); g.fill(); }
     }
   }, true);
   const soft = paint(64, 64, (g) => {
@@ -135,21 +145,29 @@ function start() {
 
   const time = { value: 0 }, heat = { value: 1 };
   // Every shape carries its own shading (see taper and loft), so the materials only set the hue
-  const hide = new MeshStandardMaterial({ color: "#343949", vertexColors: true, roughness: 0.5, metalness: 0.25, bumpMap: scales, bumpScale: 3 });
-  const skull = new MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.2, bumpMap: scales, bumpScale: 3 });
-  const bone = new MeshStandardMaterial({ color: "#d8dcd6", vertexColors: true, roughness: 0.35 });
-  const horn = new MeshStandardMaterial({ color: "#8b9d9b", vertexColors: true, roughness: 0.42, metalness: 0.15 });
-  const claw = new MeshStandardMaterial({ color: "#6d7484", vertexColors: true, roughness: 0.25, metalness: 0.3 });
-  const glowing = new MeshBasicMaterial({ color: "#b04dff" });
+  // Painted light: pale and rimmed on top, sinking to violet black underneath; worn, uneven skin
+  function lit(s, worn = true) {
+    if (worn) s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "float scaleH = texture2D(map, vMapUv).r, wear = texture2D(map, vMapUv * vec2(0.19, 0.33) + 0.37).r; diffuseColor.rgb *= (0.42 + 0.75 * scaleH) * (0.4 + 0.95 * wear);");
+    s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+      { float top = smoothstep(-0.55, 0.85, normal.y), edge = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5);
+        diffuseColor.rgb *= ${worn ? "mix(vec3(0.16, 0.13, 0.26), vec3(1.9, 2.0, 1.95), top * top * top)" : "mix(0.6, 1.0, top)"};
+        totalEmissiveRadiance += (vec3(0.26, 0.4, 0.42) * smoothstep(0.0, 0.9, normal.y) + vec3(0.12, 0.04, 0.26) * smoothstep(0.1, -0.8, normal.y)) * edge * ${worn ? "(0.35 + 0.65 * scaleH)" : "0.0"}; }`);
+  }
+  const aged = (m) => { m.onBeforeCompile = (s) => lit(s); m.customProgramCacheKey = () => "aged"; return m; };
+  const hide = aged(new MeshStandardMaterial({ color: "#2f3446", vertexColors: true, roughness: 0.5, metalness: 0.15, map: scales, bumpMap: scales, bumpScale: 2.4 }));
+  const skull = aged(new MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.15, map: scales, bumpMap: scales, bumpScale: 2.4 }));
+  const fang = new MeshBasicMaterial({ color: "#c98cf5", vertexColors: true }); // lit from inside the mouth
+  const horn = aged(new MeshStandardMaterial({ color: "#8d9f9d", vertexColors: true, roughness: 0.42, metalness: 0.1, map: grain, bumpMap: grain, bumpScale: 1.5 }));
+  const claw = aged(new MeshStandardMaterial({ color: "#363d4d", vertexColors: true, roughness: 0.3, metalness: 0.2, map: grain, bumpMap: grain, bumpScale: 1.5 }));
+  const glowing = new MeshBasicMaterial({ color: "#9034ee" });
 
-  const bodySkin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2, map: scales, bumpMap: scales, bumpScale: 3.5 });
+  const bodySkin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2, map: scales, bumpMap: scales, bumpScale: 2.6 });
   bodySkin.onBeforeCompile = (s) => { // fire showing through torn gaps along the neck, and a ghostly tail end
-    s.uniforms.uTime = time; s.uniforms.uHeat = heat;
+    lit(s); s.uniforms.uTime = time; s.uniforms.uHeat = heat;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float along; varying float vAlong;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvAlong = along;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uTime, uHeat; varying float vAlong;")
-      .replace("#include <map_fragment>", "float scaleH = texture2D(map, vMapUv).r; diffuseColor.rgb *= 0.3 + 0.95 * scaleH;")
-      .replace("#include <emissivemap_fragment>", `
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         float up = sin(vMapUv.y * 1.5708), rib = sin(vAlong * 175.0 + sin(vMapUv.y * 9.0 + vAlong * 130.0) * 0.8 + sin(vAlong * 61.0) * 1.6 + up * 1.4) - 0.35 * sin(vAlong * 97.0 + vMapUv.y * 5.0);
         float tear = smoothstep(0.35, 1.05, rib + 0.35 - scaleH * 0.5) * smoothstep(0.7, 0.1, abs(up + 0.08)) * smoothstep(0.32, 0.2, vAlong);
         float seam = smoothstep(0.3, 0.02, scaleH) * smoothstep(0.42, 0.1, vAlong) * smoothstep(0.75, 0.1, up);
@@ -161,7 +179,9 @@ function start() {
   // The wing is modelled flat and bent in the shader, so a flap costs nothing on the processor
   const wingPose = { phi: { value: 0.3 }, bend: { value: 0.1 }, fold: { value: 1 } };
   function bendable(m) {
+    const worn = !m.transparent; m.customProgramCacheKey = () => "bent" + worn;
     m.onBeforeCompile = (s) => {
+      lit(s, worn);
       s.uniforms.uPhi = wingPose.phi; s.uniforms.uBend = wingPose.bend; s.uniforms.uFold = wingPose.fold;
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uPhi, uBend, uFold;")
         .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
@@ -174,9 +194,9 @@ function start() {
     };
     return m;
   }
-  const wingSkin = bendable(new MeshStandardMaterial({ map: skin, emissiveMap: skin, emissive: "#b58cff", emissiveIntensity: 0.3, roughness: 0.85, metalness: 0, side: DoubleSide, transparent: true, alphaTest: .12 }));
-  const wingBone = bendable(new MeshStandardMaterial({ color: "#596870", vertexColors: true, roughness: 0.5, metalness: 0.15, bumpMap: scales, bumpScale: 3 }));
-  const wingClaw = bendable(new MeshStandardMaterial({ color: "#5a6070", vertexColors: true, roughness: 0.25, metalness: 0.3 }));
+  const wingSkin = bendable(new MeshStandardMaterial({ map: skin, emissiveMap: skin, color: "#a79fb4", emissive: "#b58cff", emissiveIntensity: 0.32, bumpMap: skin, bumpScale: 3, roughness: 0.9, metalness: 0, side: DoubleSide, transparent: true, alphaTest: .12 }));
+  const wingBone = bendable(new MeshStandardMaterial({ color: "#6a7b81", vertexColors: true, roughness: 0.5, metalness: 0.1, map: scales, bumpMap: scales, bumpScale: 2.4 }));
+  const wingClaw = bendable(new MeshStandardMaterial({ color: "#3c4252", vertexColors: true, roughness: 0.25, metalness: 0.2, map: grain }));
 
   /* ---------- Shapes ---------- */
 
@@ -217,7 +237,7 @@ function start() {
       for (let j = 0; j <= sides; j++) {
         const q = j / sides * Math.PI * 2, c = Math.cos(q), s = Math.sin(q);
         pos.push(Math.sign(c) * Math.pow(Math.abs(c), 0.85) * w, (s > 0 ? s * up : s * down) + lift, z);
-        uv.push(z * 2.2, j / sides * 1.5); mix.copy(c2).lerp(c1, smooth(.4, 1.05, s)); col.push(mix.r, mix.g, mix.b);
+        uv.push(z * 2.2, j / sides * 1.5); mix.copy(c2).lerp(c1, smooth(.5, 1.05, s)); col.push(mix.r, mix.g, mix.b);
       }
     });
     return geometry(pos, uv, grid(rings.length - 1, sides).reverse(), col);
@@ -232,46 +252,50 @@ function start() {
 
   // A hooked beak over a deep jaw that hooks up to meet it
   add(head, loft([[-.26, .1, .1, .1], [-.12, .15, .125, .1], [.02, .182, .145, .07], [.14, .172, .145, .045], [.26, .122, .115, .03], [.4, .09, .092, .03], [.56, .076, .084, .03],
-    [.68, .069, .09, .03], [.78, .052, .078, .035], [.86, .036, .05, .05, -.012], [.92, .02, .034, .05, -.055], [.95, .003, .01, .03, -.14]], "#8fa19e", "#1d2130"), skull);
-  add(jaw, loft([[-.08, .1, .03, .07], [.06, .13, .02, .1], [.22, .105, .012, .088], [.42, .07, .01, .07], [.58, .053, .012, .064], [.68, .043, .02, .06], [.76, .03, .03, .045, .028],
-    [.82, .015, .025, .03, .085], [.845, .002, .005, .01, .15]], "#2a2f3f", "#1a1d2b"), skull);
+    [.68, .069, .09, .03], [.78, .052, .078, .035], [.86, .036, .05, .05, -.012], [.92, .02, .034, .05, -.055], [.95, .003, .01, .03, -.14]], "#a9bcb7", "#262b3a"), skull);
+  add(jaw, loft([[-.1, .1, .03, .1], [.04, .135, .02, .135], [.2, .11, .012, .125], [.38, .076, .01, .1], [.56, .056, .012, .082], [.68, .046, .018, .078], [.77, .036, .02, .085, -.012],
+    [.835, .022, .012, .085, -.045], [.86, .012, 0, .07, -.1], [.865, .002, 0, .02, -.2]], "#2b3140", "#20242f"), skull);
   jaw.position.set(0, -.06, 0); head.add(jaw);
+  const gullet = new Sprite(new SpriteMaterial({ map: soft, color: "#8a2dff", blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: .6 })); gullet.position.set(0, -.1, .4); gullet.scale.setScalar(.75); head.add(gullet);
   const throat = add(head, loft([[.02, .1, .02, .05], [.3, .075, .015, .05], [.6, .05, .01, .03]], "#fff", "#fff"), glowing);
   throat.position.y = -.035;
   add(jaw, taper([v3(0, .02, .1), v3(0, .05, .34), v3(.01, .035, .54), v3(.05, .1, .7)], [.045, .042, .03, .003], 14, 8), glowing); // tongue
   // Spikes swept back from the skull like a mane: [x, y, z where it starts, then x, y, z where it ends, thickness]
-  const crest = [[.03, .13, .02, .05, .36, -.5, .034], [.07, .13, .0, .17, .42, -.72, .042], [.11, .11, -.02, .3, .34, -.78, .042], [.14, .08, -.04, .4, .22, -.7, .038],
-    [.15, .04, -.05, .46, .1, -.58, .036], [.15, .0, -.07, .46, -.03, -.46, .032], [.14, -.03, -.08, .4, -.14, -.36, .028], [.1, .13, .1, .17, .26, -.22, .026], [.05, .14, .16, .07, .24, -.12, .02]];
-  const beard = [[.12, -.03, .02, .3, -.12, -.32, .032], [.12, -.06, .06, .26, -.21, -.24, .03], [.09, -.09, .1, .17, -.27, -.14, .026], [.06, -.085, .26, .1, -.2, .08, .02], [.045, -.07, .42, .07, -.16, .28, .015]];
+  const crest = [[.025, .14, .1, .03, .42, -.34, .03], [.05, .13, .02, .1, .47, -.62, .04], [.08, .13, .0, .2, .42, -.86, .044], [.11, .11, -.02, .32, .3, -.9, .044], [.14, .08, -.04, .42, .19, -.8, .04],
+    [.15, .04, -.05, .47, .06, -.74, .04], [.15, .0, -.07, .47, -.06, -.62, .036], [.14, -.03, -.08, .42, -.17, -.5, .032], [.1, .13, .12, .19, .27, -.24, .028], [.05, .14, .18, .08, .25, -.1, .02], [.14, .05, .05, .3, .1, -.3, .026]];
+  const beard = [[.13, -.02, -.02, .36, -.08, -.6, .042], [.13, -.06, .0, .33, -.2, -.52, .042], [.12, -.09, .04, .27, -.3, -.42, .038], [.09, -.12, .08, .19, -.36, -.3, .034], [.05, -.13, .12, .09, -.39, -.2, .03],
+    [.08, -.1, .2, .15, -.29, -.06, .026], [.04, -.11, .27, .06, -.3, .03, .022], [.06, -.085, .36, .1, -.22, .14, .018], [.03, -.085, .46, .04, -.22, .27, .015], [.04, -.075, .57, .055, -.17, .42, .012]];
   both((m) => {
     const p = (x, y, z) => v3(x * m, y, z);
     const spike = ([x, y, z, a, b, c, r]) => taper([p(x, y, z), p(lerp(x, a, .55), lerp(y, b, .4), lerp(z, c, .5)), p(a, b, c)], [r, r * .8, .002], 12, 6);
-    crest.forEach((k, i) => add(head, spike(k), i < 5 || i > 6 ? horn : claw));
+    crest.forEach((k, i) => add(head, spike(k), i < 3 || i > 7 ? horn : claw));
     beard.forEach((k) => add(jaw, spike(k), claw));
+    for (let i = 0; i < 6; i++) add(head, taper([p(.07 - i * .006, .125 - i * .006, .26 + i * .075), p(.08 - i * .006, .16 - i * .008, .2 + i * .075), p(.085 - i * .006, .165 - i * .008, .12 + i * .075)], [.016, .012, .001], 6, 5), horn); // snout ridge
     add(head, taper([p(.045, .115, .36), p(.11, .165, .22), p(.18, .165, .06), p(.26, .2, -.16)], [.012, .036, .032, .003], 14, 9, .8), horn); // brow
     add(head, taper([p(.034, .06, .72), p(.044, .083, .7), p(.045, .1, .6)], [.012, .02, .003]), horn);                                   // nostril
     for (let i = 0; i < 9; i++) { // uneven needle teeth
       const z = .2 + i * .069, x = lerp(.108, .046, i / 8), l = [.07, .11, .06, .13, .07, .1, .06, .12, .08][i];
-      add(head, taper([p(x, -.01, z), p(x * 1.06, -.01 - l * .55, z + .012), p(x, -.01 - l, z - .014)], [.013, .009, .001], 5, 6, .8), bone);
-      if (i < 8) add(jaw, taper([p(x * .86, 0, z), p(x * .94, l * .45, z), p(x * .88, l * .8, z - .012)], [.011, .008, .001], 5, 6, .8), bone);
+      add(head, taper([p(x, -.01, z), p(x * 1.06, -.01 - l * .55, z + .012), p(x, -.01 - l, z - .014)], [.013, .009, .001], 5, 6, .8), fang);
+      if (i < 8) add(jaw, taper([p(x * .86, 0, z), p(x * .94, l * .45, z), p(x * .88, l * .8, z - .012)], [.011, .008, .001], 5, 6, .8), fang);
     }
-    const eye = add(head, new SphereGeometry(.03, 14, 10), new MeshBasicMaterial({ color: "#f0d8ff" }));
+    const eye = add(head, new SphereGeometry(.034, 14, 10), new MeshBasicMaterial({ color: "#f0d8ff" }));
     eye.position.set(.138 * m, .095, .2); eye.scale.set(.6, .5, 1.5);
     const glow = new Sprite(new SpriteMaterial({ map: soft, color: "#a44dff", blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: .9 }));
-    glow.position.set(.17 * m, .1, .21); glow.scale.setScalar(.3); head.add(glow);
+    glow.position.set(.17 * m, .1, .21); glow.scale.setScalar(.34); head.add(glow);
+    const nose = add(head, new SphereGeometry(.014, 10, 8), glowing); nose.position.set(.047 * m, .05, .74); nose.scale.set(.5, .8, 1.5);
   });
 
   /* ---------- Body ---------- */
 
-  const RINGS = 110, SIDES = 22, LENGTH = 6.9;
-  const girth = (s) => s < .2 ? lerp(.112, .135, smooth(0, .2, s)) : s < .34 ? lerp(.135, .27, smooth(.2, .34, s)) : s < .54 ? lerp(.27, .17, smooth(.36, .54, s)) : .165 * Math.pow(1 - (s - .54) / .46, 1.25) + .006;
+  const RINGS = 110, SIDES = 22, LENGTH = 7.6;
+  const girth = (s) => s < .2 ? lerp(.135, .16, smooth(0, .2, s)) : s < .33 ? lerp(.16, .3, smooth(.18, .33, s)) : s < .52 ? lerp(.3, .175, smooth(.35, .52, s)) : .17 * Math.pow(1 - (s - .52) / .48, 1.35) + .006;
   const bodyGeo = new BufferGeometry();
   {
     const n = (RINGS + 1) * (SIDES + 1), col = [], uv = [], along = [], c = new Color();
-    const back = new Color("#84968f"), side = new Color("#232839"), belly = new Color("#251735"), ghost = new Color("#e6e0f5");
+    const back = new Color("#9fb3ad"), side = new Color("#272c3c"), belly = new Color("#251735"), ghost = new Color("#e6e0f5");
     for (let i = 0; i <= RINGS; i++) for (let j = 0; j <= SIDES; j++) {
       const s = i / RINGS, up = Math.sin(j / SIDES * Math.PI * 2);
-      c.copy(side).lerp(back, smooth(.55, 1.05, up)).lerp(belly, smooth(-.2, -.9, up)).lerp(ghost, smooth(.84, .97, s)).multiplyScalar(1 + .22 * Math.sin(s * 71 + up * 3) * Math.sin(s * 29 + j * 1.3) + rnd() * .3);
+      c.copy(side).lerp(back, smooth(.62, 1.02, up)).lerp(belly, smooth(-.2, -.9, up)).lerp(ghost, smooth(.84, .97, s)).multiplyScalar(1 + .22 * Math.sin(s * 71 + up * 3) * Math.sin(s * 29 + j * 1.3) + rnd() * .3);
       col.push(c.r, c.g, c.b); uv.push(s * 13, j / SIDES * 4); along.push(s);
     }
     bodyGeo.setAttribute("position", new BufferAttribute(new Float32Array(n * 3), 3).setUsage(DynamicDrawUsage));
@@ -327,7 +351,7 @@ function start() {
   function legGroup(size, hind) {
     const g = new Group(); g.matrixAutoUpdate = false;
     const [knee, ankle, foot] = hind ? [v3(.31, -.02, .17), v3(.4, -.12, -.1), v3(.44, -.17, .06)] : [v3(.3, -.03, -.13), v3(.4, -.12, .12), v3(.42, -.17, .24)];
-    add(g, taper([v3(0, 0, 0), v3(knee.x * .55, .03, knee.z * .4), knee], [.13, .125, .07].map((r) => r * size)), hide);
+    add(g, taper([v3(0, 0, 0), v3(knee.x * .5, .03, knee.z * .4), knee], [.02, .13, .07].map((r) => r * size)), hide);
     add(g, taper([knee, v3().lerpVectors(knee, ankle, .5), ankle, foot], [.07, .06, .038, .044].map((r) => r * size)), hide);
     [[knee, .2], [v3().lerpVectors(knee, ankle, .4), .13], [v3(knee.x * .6, .04, knee.z * .5), .13]].forEach(([q, l]) => // spikes off the joint
       add(g, taper([q, q.clone().add(v3(l * .35, l * .45, -l * .4)), q.clone().add(v3(l * .5, l * .5, -l))], [.035, .022, .001], 7, 6), horn));
@@ -364,7 +388,7 @@ function start() {
     fragmentShader: "varying vec3 c; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 1.8); gl_FragColor = vec4(c * a, 0.0); }"
   });
   const fire = new Points(fireGeo, fireMat); fire.frustumCulled = false; scene.add(fire);
-  const GREEN = [[.42, .85, .3], [.07, .62, .16], [.01, .22, .07]], PURPLE = [[.9, .6, 1], [.55, .18, .95], [.2, .05, .4]];
+  const FIRE = [[.95, .7, 1], [.55, .16, 1], [.18, .03, .42]], SMOKE = [[.7, .3, 1], [.42, .1, .85], [.14, .03, .32]];
 
   /* ---------- Flight ---------- */
 
@@ -387,7 +411,7 @@ function start() {
 
   function reset() {
     pos.set(-viewW * .56, viewH * .12, -.6); dir.set(1, .15, .1).normalize(); trail = [];
-    for (let i = 0; i < 140; i++) trail.push({ x: pos.x - i * .06, y: pos.y - i * .012, z: pos.z - i * .006, bank: 0 });
+    for (let i = 0; i < 160; i++) trail.push({ x: pos.x - i * .06, y: pos.y - i * .012, z: pos.z - i * .006, bank: 0 });
   }
 
   function chooseGoal(now) {
@@ -446,7 +470,7 @@ function start() {
     joints.forEach((o, i) => {
       const s = i / RINGS;
       o.p.addScaledVector(o.x, Math.sin(time.value * 2.6 - s * 11) * .17 * S * s * s + Math.sin(time.value * 2.1 - s * 9) * .025 * S);
-      o.p.addScaledVector(o.y, -Math.sin(beat - s * 2.5) * .06 * S);
+      o.p.addScaledVector(o.y, (-Math.sin(beat - s * 2.5) * .06 + (s < .3 ? .34 * Math.sin(Math.PI * s / .3) ** 2 : 0)) * S); // the neck arches
     });
     frames();
 
@@ -473,14 +497,14 @@ function start() {
     // The head looks a little ahead of the body, toward the goal
     const o = joints[1], h = { p: o.p.clone(), f: look.copy(o.f).lerp(aim, .28).normalize().clone(), x: v3(), y: v3() };
     h.x.crossVectors(upright(h.f, 1.9), h.f).normalize().applyAxisAngle(h.f, -bank * .6); h.y.crossVectors(h.f, h.x);
-    place(head.matrix, h, 0, .01 * S, .16 * S, S * 1.1);
-    jaw.rotation.x = .34 + .08 * Math.sin(time.value * 1.4) + Math.min(blaze, 1) * .35;
-    mouth.copy(h.p).addScaledVector(h.f, .9 * S).addScaledVector(h.y, -.1 * S);
+    place(head.matrix, h, 0, .01 * S, .16 * S, S * 1.35);
+    jaw.rotation.x = .46 + .08 * Math.sin(time.value * 1.4) + Math.min(blaze, 1) * .35;
+    mouth.copy(h.p).addScaledVector(h.f, 1.1 * S).addScaledVector(h.y, -.16 * S);
     flame.position.copy(mouth);
-    wings.forEach((g) => { const j = at(.335); place(g.matrix, j, g.userData.side * .13 * S, .13 * S, 0, g.userData.side * S * .98, S * .98); });
+    wings.forEach((g) => { const j = at(.335); place(g.matrix, j, g.userData.side * .13 * S, .13 * S, 0, g.userData.side * S * 1.2, S * 1.2); });
     legs.forEach((g) => {
       const { s, side, size } = g.userData, j = at(s), swing = Math.sin(beat - s * 5) * .02 * S;
-      place(g.matrix, j, side * girth(s) * .55 * S, -girth(s) * .25 * S + swing, 0, side * S * size, S * size);
+      place(g.matrix, j, side * girth(s) * .4 * S, -girth(s) * .25 * S + swing, 0, side * S * size, S * size);
     });
     spikes.forEach(([s, a, size], i) => {
       const j = at(s), sin = Math.sin(a), cos = Math.cos(a);
@@ -500,9 +524,9 @@ function start() {
       const sp = (hot ? 4.6 + Math.random() * 2.6 : .7) * S, sway = hot ? .75 : .5, r = () => (Math.random() - .5) * sway * S;
       sparks.push({ x: mouth.x, y: mouth.y, z: mouth.z, vx: f.x * sp + r(), vy: f.y * sp + r(), vz: f.z * sp + r(), age: 0, life: hot ? .55 + Math.random() * .5 : 1.2, size: hot ? .5 : .22, hot });
     }
-    if (Math.random() < 26 * dt && sparks.length < SPARKS) { // violet smoke curling off the neck
+    if (Math.random() < 55 * dt && sparks.length < SPARKS) { // violet smoke curling off the neck
       const j = joints[Math.floor(Math.random() * RINGS * .22)].p, r = () => (Math.random() - .5) * .3 * S;
-      sparks.push({ x: j.x + r(), y: j.y + r(), z: j.z + r(), vx: r(), vy: .2 * S, vz: r(), age: 0, life: 1.3 + Math.random(), size: .42, hot: false });
+      sparks.push({ x: j.x + r(), y: j.y + r(), z: j.z + r(), vx: r(), vy: .2 * S, vz: r(), age: 0, life: .9 + Math.random(), size: .2 + Math.random() * .34, hot: false });
     }
     for (let i = sparks.length; i--;) {
       const p = sparks[i]; p.age += dt / p.life;
@@ -513,13 +537,13 @@ function start() {
     for (let i = 0; i < SPARKS; i++) {
       const p = sparks[i];
       if (!p) { fCol.setXYZW(i, 0, 0, 0, 0); continue; }
-      const ramp = p.hot ? GREEN : PURPLE, k = p.age * 2, a = ramp[Math.min(Math.floor(k), 1)], b = ramp[Math.min(Math.floor(k), 1) + 1], q = k % 1;
-      const fade = (1 - p.age) * (p.hot ? .34 : .4);
+      const ramp = p.hot ? FIRE : SMOKE, k = p.age * 2, a = ramp[Math.min(Math.floor(k), 1)], b = ramp[Math.min(Math.floor(k), 1) + 1], q = k % 1;
+      const fade = (1 - p.age) * (p.hot ? .24 : .4);
       fPos.setXYZ(i, p.x, p.y, p.z);
       fCol.setXYZW(i, lerp(a[0], b[0], q) * fade, lerp(a[1], b[1], q) * fade, lerp(a[2], b[2], q) * fade, p.size * (.45 + p.age * 1.5));
     }
     fPos.needsUpdate = fCol.needsUpdate = true;
-    flame.color.set(hot ? "#44f26e" : "#9a4dff"); flame.intensity = hot ? 26 * S : (4 + Math.sin(time.value * 9)) * S;
+    flame.color.set(hot ? "#b04dff" : "#9a4dff"); flame.intensity = hot ? 26 * S : (4 + Math.sin(time.value * 9)) * S;
     heat.value = 1 + Math.min(blaze, 1) * 1.6;
   }
 
@@ -579,4 +603,7 @@ function start() {
     },
     shout
   };
+  const on = document.documentElement.dataset.motion !== "off"; // main.js has set this by now
+  window.dragon.setMoving(on);
+  if (!on && window.cave) window.cave.setMoving(false); // light the still cave where the dragon stands
 }
