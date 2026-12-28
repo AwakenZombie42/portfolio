@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/lens.js --bundle --minify --format=esm --target=es2020 --outfile=js/lens.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "three": "0.188.0"
+  }
+}
