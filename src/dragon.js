@@ -1,6 +1,6 @@
 /* The 3D dragon. Run "npm run build" after a change; the page loads the built file js/dragon.js.
    It really flies: the head steers toward a target (the cursor, a click, or its own route) and the
-   neck and trunk follow the path it took. The tail is a chain of bones with weight, muscle and joint limits.
+   neck and trunk follow the path it took. The tail is a chain of bones that follows through, with joint limits.
    The skin is stretched over those bones every frame. */
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CustomBlending,
@@ -474,23 +474,19 @@ function start() {
   const joints = Array.from({ length: RINGS + 1 }, () => ({ p: v3(), f: v3(), x: v3(), y: v3(), bank: 0 }));
   const REF = v3(), upright = (f, lean, face = .8) => REF.set(0, .15 + lean * (1 - Math.abs(f.y)), face); // seen from the side in level flight, from above in a climb
   const basis = new Matrix4(), scaleM = new Matrix4(), twistM = new Matrix4();
-  const hip = Math.round(HIP * RINGS), TAIL = 16, tail = Array.from({ length: TAIL + 1 }, () => ({ p: v3(), v: v3() }));
-  const back = v3(), rest = v3(), d = v3(), was = v3(), side = v3(), up = v3(), twist = new Quaternion(); let fresh = true;
-  // Tail bones: each one is dragged along by its own weight, pulled straight by muscle, and stopped by its joint
+  const hip = Math.round(HIP * RINGS), TAIL = 16, tail = Array.from({ length: TAIL + 1 }, () => ({ p: v3(), d: v3() }));
+  const back = v3(), rest = v3(), d = v3(), side = v3(), up = v3(), twist = new Quaternion(); let fresh = true;
+  // Tail bones: each one follows the bone before it a moment later, and no further than its joint allows. No springs, so it never trembles
   function swingTail(dt) {
     const o = joints[hip], long = LENGTH * S * (1 - HIP) / TAIL;
-    back.subVectors(o.p, joints[hip - 4].p).normalize(); side.copy(o.x); up.copy(o.y); tail[0].p.copy(o.p);
+    back.subVectors(o.p, joints[hip - 14].p).normalize(); side.copy(o.x); up.copy(o.y); tail[0].p.copy(o.p);
     for (let i = 1; i <= TAIL; i++) {
       const b = tail[i], from = tail[i - 1].p, k = i / TAIL;
-      rest.copy(back).applyAxisAngle(up, (.03 + .1 * k) * Math.sin(time.value * 2.2 - i * .5))
-        .applyAxisAngle(side, .035 * Math.sin(beat - 1.5 - i * .35) + .3 * smooth(.66, .85, k)); // a wave runs down it, and the ghostly tip curls
-      if (fresh) { b.p.copy(from).addScaledVector(rest, long); b.v.set(0, 0, 0); }
-      was.copy(b.p); b.p.addScaledVector(b.v, dt);
-      d.subVectors(b.p, from).normalize().lerp(rest, 1 - Math.exp(-dt * lerp(16, 5, k))).normalize();
+      rest.copy(back).applyAxisAngle(side, .3 * smooth(.66, .85, k)); // at rest it trails straight, with a curled tip; only turns swing it
+      d.copy(fresh ? rest : b.d).lerp(rest, 1 - Math.exp(-dt * lerp(26, 12, k))).normalize();
       const bend = d.angleTo(rest), most = lerp(.07, .26, k);
       if (bend > most) d.lerpVectors(rest, d, most / bend).normalize();
-      b.p.copy(from).addScaledVector(d, long);
-      b.v.subVectors(b.p, was).divideScalar(dt).multiplyScalar(Math.exp(-dt * 2.5)).clampLength(0, 10 * S);
+      b.d.copy(d); b.p.copy(from).addScaledVector(d, long);
       twist.setFromUnitVectors(back, d); side.applyQuaternion(twist); up.applyQuaternion(twist); back.copy(d);
     }
     fresh = false;
@@ -521,8 +517,7 @@ function start() {
     // The trunk rises and falls with the wingbeat, and the neck arches
     joints.forEach((o, i) => {
       const s = i / RINGS;
-      o.p.addScaledVector(o.x, Math.sin(time.value * 2.1 - s * 9) * .025 * S);
-      o.p.addScaledVector(o.y, (-Math.sin(beat - s * 2.5) * .06 + (s < .3 ? .4 * Math.sin(Math.PI * s / .3) ** 2 : 0)) * S);
+      o.p.addScaledVector(o.y, (-Math.sin(beat - s * 2.5) * .06 * smooth(.4, .28, s) + (s < .3 ? .4 * Math.sin(Math.PI * s / .3) ** 2 : 0)) * S);
     });
     frames(); swingTail(dt);
     for (let i = hip; i <= RINGS; i++) { // carry the hip's direction down the tail so it never twists
@@ -618,7 +613,7 @@ function start() {
     // Scrolling moves the page past the dragon; it gets carried along, then hurries back
     const moved = clamp(window.scrollY - lastScroll, -160, 160); lastScroll = window.scrollY;
     if (moved && !still) {
-      const shift = (y) => { pos.y += y; for (const p of trail) p.y += y; for (const b of tail) b.p.y += y; }; shift(moved / H * viewH * .55);
+      const shift = (y) => { pos.y += y; for (const p of trail) p.y += y; }; shift(moved / H * viewH * .55);
       const out = clamp(pos.y, -viewH * .95, viewH * .95) - pos.y; if (out) shift(out);
       rush = Math.min(1, rush + Math.abs(moved) / 260);
     }
