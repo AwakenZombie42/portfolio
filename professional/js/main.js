@@ -8,7 +8,6 @@ $('#copy').addEventListener('click', async ({ currentTarget: b }) => {
   try { await navigator.clipboard.writeText(b.dataset.email); $('#status').textContent = 'Address copied.'; }
   catch { $('#status').textContent = 'Your browser blocked copying. Select the address above instead.'; }
 });
-$('#pdf').addEventListener('click', () => print());
 
 // The trip: city, mountains, beach, dusk, space. Scrolling moves the story; the car drives by itself.
 // The land is one stack of lines, like lap telemetry, that bends into each place in turn.
