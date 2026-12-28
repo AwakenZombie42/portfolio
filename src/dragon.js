@@ -337,7 +337,7 @@ function start() {
     return geometry(pos, uv, idx);
   }
   const wingParts = [[wingGeometry(), wingSkin], [taper([P(-.12, -.04), P(.3, .13), elbow], [.1, .2, .175, .125, .1], 18, 12, .8), wingBone], [taper([elbow, P(.92, -.1), wrist], [.1, .12, .09, .075, .08], 16, 11, 1.2), wingBone],
-    [taper([wrist, P(1.38, -.52), P(1.3, -.72), P(1.16, -.76)], [.055, .045, .025, .002], 12, 8), wingBone]]; // hook at the wrist
+    [taper([wrist, P(1.17, -.54), P(1.27, -.74), P(1.44, -.78)], [.055, .045, .025, .002], 12, 8), wingBone]]; // hook at the wrist, curling away from the body
   tips.forEach((_, i) => {
     wingParts.push([taper([0, .25, .5, .75, 1].map((t) => finger(i, t)), [.05, .034, .025, .018, .01], 20, 7, .12), wingBone]);
     const end = finger(i, 1), dir = end.clone().sub(finger(i, .94)).normalize(), hook = v3(-dir.z, 0, dir.x);
