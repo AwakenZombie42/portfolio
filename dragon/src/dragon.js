@@ -497,12 +497,6 @@ function start() {
       joints[i].p.set(bow("x"), bow("y"), bow("z"));
     }
   }
-  // Lets o roll against the joint it hangs on by no more than most (radians), and only at a set speed, so neither the neck nor the head can spin round
-  function untwist(o, from, most, change, joint = o) {
-    side.copy(from.x).applyQuaternion(twist.setFromUnitVectors(from.f, o.f)); up.crossVectors(o.f, side);
-    const now = joint.roll || 0; joint.roll = now + clamp(clamp(o.x.dot(up), -most, most) - now, -change, change);
-    side.applyAxisAngle(o.f, joint.roll); o.x.copy(side); o.y.crossVectors(o.f, o.x);
-  }
   function layBody(dt) {
     const step = LENGTH * S / RINGS; let k = 0, done = 0;
     for (let i = 0; i <= RINGS; i++) {
@@ -520,15 +514,12 @@ function start() {
       o.x.crossVectors(upright(o.f, .85), o.f).normalize().applyAxisAngle(o.f, -o.bank); o.y.crossVectors(o.f, o.x);
     });
     frames();
-    // The trunk rises and falls with the wingbeat. The neck flows along the path with a light arch and a slow sway that grows toward the head
+    // The trunk rises and falls with the wingbeat, and the neck arches
     joints.forEach((o, i) => {
       const s = i / RINGS;
-      o.p.addScaledVector(o.y, (-Math.sin(beat - s * 2.5) * .06 * smooth(.4, .28, s) + (s < .3 ? (.12 + .04 * Math.sin(time.value * .8)) * Math.sin(Math.PI * s / .3) ** 2 : 0)) * S);
-      o.p.addScaledVector(o.x, .1 * Math.sin(time.value * 1.1 + s * 9) * smooth(.28, 0, s) * S);
+      o.p.addScaledVector(o.y, (-Math.sin(beat - s * 2.5) * .06 * smooth(.4, .28, s) + (s < .3 ? .4 * Math.sin(Math.PI * s / .3) ** 2 : 0)) * S);
     });
-    frames();
-    for (let i = Math.round(SHOULDER * RINGS) - 1; i >= 0; i--) untwist(joints[i], joints[i + 1], .07, .12 * dt);
-    swingTail(dt);
+    frames(); swingTail(dt);
     for (let i = hip; i <= RINGS; i++) { // carry the hip's direction down the tail so it never twists
       const o = joints[i], a = joints[i - 1]; o.f.subVectors(a.p, joints[Math.min(i + 1, RINGS)].p).normalize();
       if (i > hip) { twist.setFromUnitVectors(a.f, o.f); o.x.copy(a.x).applyQuaternion(twist); o.x.addScaledVector(o.f, -o.x.dot(o.f)).normalize(); o.y.crossVectors(o.f, o.x); }
@@ -557,7 +548,7 @@ function start() {
     // The head looks a little ahead of the body, toward the goal, as far as the neck allows
     { const f = joints[1].f, bend = f.angleTo(aim); gaze.lerp(tmp.copy(f).lerp(aim, bend > .01 ? Math.min(.4, .35 / bend) : 0), 1 - Math.exp(-dt * 6)).normalize(); look.copy(gaze); }
     const o = joints[1], h = { p: o.p.clone(), f: look, x: v3(), y: v3() };
-    h.x.crossVectors(upright(h.f, 1.9, .35), h.f).normalize().applyAxisAngle(h.f, -bank * .6); untwist(h, o, .4, 2 * dt, gaze);
+    h.x.crossVectors(upright(h.f, 1.9, .35), h.f).normalize().applyAxisAngle(h.f, -bank * .6); h.y.crossVectors(h.f, h.x);
     place(head.matrix, h, 0, -.13 * S, .14 * S, S * 1.22);
     jaw.rotation.x = .46 + .08 * Math.sin(time.value * 1.4) + Math.min(blaze, 1) * .35;
     mouth.copy(h.p).addScaledVector(h.f, 1.02 * S).addScaledVector(h.y, -.3 * S);
