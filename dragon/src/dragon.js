@@ -1,6 +1,6 @@
 /* The 3D dragon. Run "npm run build" after a change; the page loads the built file js/dragon.js.
    It really flies: the head steers toward a target (the cursor, a click, or its own route) and the
-   neck and trunk follow the path it took. The tail is a chain of bones that follows through, with joint limits.
+   trunk follows the path it took, while the neck cranes to look around, within limits. The tail is a chain of bones that follows through, with joint limits.
    The skin is stretched over those bones every frame. */
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CustomBlending,
@@ -424,9 +424,9 @@ function start() {
     fireMat.uniforms.uScale.value = H * renderer.getPixelRatio() * 1.6 * S;
   }
 
-  const gaze = v3(); // where the head points
+  const gaze = v3(); let roll = 0, wring = 0; // where the head points, its tilt against the neck, and the roll along the neck
   function reset() {
-    pos.set(-viewW * .56, viewH * .12, -.6); dir.set(1, .15, .1).normalize(); trail = []; spin.set(0, 0, 0); gaze.copy(dir); fresh = true; lap = .6;
+    pos.set(-viewW * .56, viewH * .12, -.6); dir.set(1, .15, .1).normalize(); trail = []; spin.set(0, 0, 0); gaze.copy(dir); bank = roll = wring = 0; fresh = true; lap = .6;
     for (let i = 0; i < 160; i++) trail.push({ x: pos.x - i * .06, y: pos.y - i * .012, z: pos.z - i * .006, bank: 0 });
   }
 
@@ -497,6 +497,45 @@ function start() {
       joints[i].p.set(bow("x"), bow("y"), bow("z"));
     }
   }
+  // Which way is up: the chest turns level at a limited speed and the other joints carry its direction along,
+  // so no joint can flip over against the next one, however steep the climb
+  const chest = Math.round(SHOULDER * RINGS), level = { f: v3(), x: v3() };
+  function carry(o, from) {
+    twist.setFromUnitVectors(from.f, o.f); o.x.copy(from.x).applyQuaternion(twist).applyAxisAngle(o.f, (from.bank || 0) - (o.bank || 0));
+    o.x.addScaledVector(o.f, -o.x.dot(o.f)).normalize(); o.y.crossVectors(o.f, o.x);
+  }
+  // Angle about f from side vector x to level. It fades out when f points the same way as "up", where level has no meaning
+  const tilt = (f, x) => { side.crossVectors(REF.normalize(), f); const clear = side.length(); return Math.atan2(tmp.crossVectors(x, side).dot(f), x.dot(side)) * smooth(.05, .35, clear); };
+  function frames(dt) {
+    joints.forEach((o, i) => o.f.subVectors(joints[Math.max(i - 1, 0)].p, joints[Math.min(i + 1, RINGS)].p).normalize());
+    const o = joints[chest]; upright(o.f, .85);
+    if (fresh) level.x.crossVectors(REF, o.f).normalize(); else level.x.applyQuaternion(twist.setFromUnitVectors(level.f, o.f));
+    level.x.applyAxisAngle(o.f, clamp(tilt(o.f, level.x) * (1 - Math.exp(-dt * 10)), -5 * dt, 5 * dt)); level.f.copy(o.f);
+    o.x.copy(level.x).applyAxisAngle(o.f, -o.bank); o.y.crossVectors(o.f, o.x);
+    for (let i = chest - 1; i >= 0; i--) carry(joints[i], joints[i + 1]);
+    for (let i = chest + 1; i <= hip; i++) carry(joints[i], joints[i - 1]);
+  }
+  // The whole neck cranes toward what the dragon looks at, a little at every joint, and never past what a neck can do
+  const NECK = Math.round(.27 * RINGS), REACH = 1.15, watch = v3(), crane = v3();
+  function bendNeck(dt) {
+    const f = joints[1].f, t = time.value, away = joints[NECK].f.angleTo(aim);
+    watch.copy(joints[NECK].f).lerp(aim, away > .01 ? Math.min(1, REACH / away) : 0); // stays inside a cone in front of the chest
+    watch.addScaledVector(joints[NECK].y, .13 * Math.sin(t * .9)).addScaledVector(joints[NECK].x, .16 * Math.sin(t * .63)).normalize(); // looks around a little
+    const bend = f.angleTo(watch); axis.crossVectors(f, watch);
+    if (axis.lengthSq() > 1e-8) axis.normalize().multiplyScalar(Math.min(bend, .85)); else axis.set(0, 0, 0);
+    if (fresh) crane.copy(axis); else crane.lerp(axis, 1 - Math.exp(-dt * 3.5));
+    const most = crane.length(); if (most < 1e-4) return;
+    axis.copy(crane).divideScalar(most); back.copy(joints[NECK].p);
+    for (let i = NECK - 1; i >= 0; i--) {
+      d.subVectors(joints[i].p, back); back.copy(joints[i].p); // the bone as it was, turned a bit more than the one before it
+      joints[i].p.copy(joints[i + 1].p).add(d.applyAxisAngle(axis, most * smooth(NECK, 3, i)));
+    }
+  }
+  function rollNeck(dt) { // in a loop the neck rolls the head upright before the chest gets there, shared over all its joints
+    const o = joints[1]; upright(o.f, .85);
+    wring += clamp((clamp(tilt(o.f, o.x), -1.3, 1.3) - wring) * (1 - Math.exp(-dt * 5)), -3 * dt, 3 * dt);
+    for (let i = 0; i < NECK; i++) { const o = joints[i]; o.x.applyAxisAngle(o.f, wring * smooth(NECK, 3, i)); o.y.crossVectors(o.f, o.x); }
+  }
   function layBody(dt) {
     const step = LENGTH * S / RINGS; let k = 0, done = 0;
     for (let i = 0; i <= RINGS; i++) {
@@ -509,17 +548,13 @@ function start() {
       joints[i].p.set(lerp(a.x, b.x, q), lerp(a.y, b.y, q), lerp(a.z, b.z, q)); joints[i].bank = lerp(a.bank, b.bank, q);
     }
     if (trail.length > k + 40) trail.length = k + 40;
-    const frames = () => joints.forEach((o, i) => {
-      o.f.subVectors(joints[Math.max(i - 1, 0)].p, joints[Math.min(i + 1, RINGS)].p).normalize();
-      o.x.crossVectors(upright(o.f, .85), o.f).normalize().applyAxisAngle(o.f, -o.bank); o.y.crossVectors(o.f, o.x);
-    });
-    frames();
+    frames(dt);
     // The trunk rises and falls with the wingbeat, and the neck arches
     joints.forEach((o, i) => {
       const s = i / RINGS;
       o.p.addScaledVector(o.y, (-Math.sin(beat - s * 2.5) * .06 * smooth(.4, .28, s) + (s < .3 ? .4 * Math.sin(Math.PI * s / .3) ** 2 : 0)) * S);
     });
-    frames(); swingTail(dt);
+    frames(0); bendNeck(dt); frames(0); rollNeck(dt); swingTail(dt);
     for (let i = hip; i <= RINGS; i++) { // carry the hip's direction down the tail so it never twists
       const o = joints[i], a = joints[i - 1]; o.f.subVectors(a.p, joints[Math.min(i + 1, RINGS)].p).normalize();
       if (i > hip) { twist.setFromUnitVectors(a.f, o.f); o.x.copy(a.x).applyQuaternion(twist); o.x.addScaledVector(o.f, -o.x.dot(o.f)).normalize(); o.y.crossVectors(o.f, o.x); }
@@ -545,10 +580,12 @@ function start() {
   const mouth = v3(), look = v3(), turned = { x: v3(), y: v3() };
   function dress(dt) {
     const at = (s) => joints[Math.round(s * RINGS)];
-    // The head looks a little ahead of the body, toward the goal, as far as the neck allows
-    { const f = joints[1].f, bend = f.angleTo(aim); gaze.lerp(tmp.copy(f).lerp(aim, bend > .01 ? Math.min(.4, .35 / bend) : 0), 1 - Math.exp(-dt * 6)).normalize(); look.copy(gaze); }
-    const o = joints[1], h = { p: o.p.clone(), f: look, x: v3(), y: v3() };
-    h.x.crossVectors(upright(h.f, 1.9, .35), h.f).normalize().applyAxisAngle(h.f, -bank * .6); h.y.crossVectors(h.f, h.x);
+    // The skull finishes the look on its own joint: a small nod or turn, and a small tilt to stay level. It cannot spin
+    const o = joints[1], bend = o.f.angleTo(watch), h = { p: o.p.clone(), f: look, x: v3(), y: v3() };
+    gaze.lerp(tmp.copy(o.f).lerp(watch, bend > .01 ? Math.min(1, .35 / bend) : 0), 1 - Math.exp(-dt * 6)).normalize();
+    const nod = o.f.angleTo(gaze); if (nod > .4) gaze.lerpVectors(o.f, tmp.copy(gaze), .4 / nod).normalize();
+    look.copy(gaze); carry(h, { f: o.f, x: o.x }); upright(h.f, 1.9, .35);
+    roll = lerp(roll, clamp(tilt(h.f, h.x), -.45, .45), 1 - Math.exp(-dt * 3)); h.x.applyAxisAngle(h.f, roll); h.y.crossVectors(h.f, h.x);
     place(head.matrix, h, 0, -.13 * S, .14 * S, S * 1.22);
     jaw.rotation.x = .46 + .08 * Math.sin(time.value * 1.4) + Math.min(blaze, 1) * .35;
     mouth.copy(h.p).addScaledVector(h.f, 1.02 * S).addScaledVector(h.y, -.3 * S);
